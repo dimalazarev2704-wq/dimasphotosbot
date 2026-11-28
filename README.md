@@ -442,6 +442,10 @@ The picture `logo.png` (next to `webapp.py`) is your logo: it shows on the conne
 
 ©️2026 Dima's Photos. All Rights Reserved
 
+## The home page
+
+The bare address (`https://photos.photosfromdima.workers.dev`, no `/web`) shows a small home page from the Cloudflare Worker: who you are, how it works (code → open photos → enter code), private and safe, your email, and buttons for the website (`/web`), Telegram and VK. It is plain HTML inside `cloudflare-worker.js` (the `home` part), so it loads instantly even while Render sleeps. Change the text there and paste the file into the Worker again.
+
 ## Tests
 
 `tests/` has checks that need no network or Telegram (a fake Telegram and a fake database): `python3 -I tests/t_review.py`, `tests/t_look.py`, `tests/t_web.py`. They cover the trusted photographers' 📥 In process review, `/look`, and the web server's review access.
