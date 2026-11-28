@@ -427,7 +427,7 @@ async def link_step(peer: int, text: str, state: dict | None) -> None:
             await send(peer, "Пожалуйста, напишите фамилию семьи.")
             return
         await B.db.vkstate.update_one({"_id": peer}, {"$set": {"stage": "code", "last": text}})
-        await send(peer, "Спасибо! Теперь 6-значный код, который вам дали.\n" f"Нет кода? Попросите у {B.OWNER_NAME}.")
+        await send(peer, "Спасибо! Теперь 6-значный код, который вам дали.\nНет кода? Попросите его у фотографа.")
         return
     # stage == code
     key = f"vk:{peer}"
@@ -450,7 +450,7 @@ async def link_step(peer: int, text: str, state: dict | None) -> None:
             await notify_owner(f"⚠️ {state['first']} {state['last']} (VK id {peer}) typed the right code of the {near['name']} family but wrote the last name as “{state['last']}”.")
         if locked:
             await notify_owner(f"🔒 {state['first']} {state['last']} (VK id {peer}) entered wrong details {B.MAX_FAILS} times and is locked out for an hour.")
-        await send(peer, "Эти данные не подошли ни к одной семье." + (" Попробуйте позже." if locked else " Напишите что-нибудь, чтобы начать заново."))
+        await send(peer, "Эти данные не подошли ни к одной семье." + (" Попробуйте позже." if locked else " Проверьте фамилию семьи и код. Напишите любое слово, чтобы начать заново."))
         return
     user = await link_user(peer, fam, state["first"])
     await send(peer, f"Вы в семье, {state['first']}! 🎉 Вот фотографии семьи {fam['name']}.", await main_keyboard(fam["thread_id"]))
