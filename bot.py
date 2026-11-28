@@ -6944,6 +6944,8 @@ async def on_admin_button(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             await purge_person(context.bot, _u["_id"])
         await drop_scheduled_for([], tid)
         await db.users.delete_many({"thread_id": tid})
+        await db.vkusers.delete_many({"thread_id": tid})  # (VK people of a deleted family too)
+        await db.vkfavs.delete_many({"tid": tid})
         await db.favs.delete_many({"tid": tid})
         await db.seen.delete_many({"tid": tid})
         await drop_guests(tid)
@@ -7585,6 +7587,8 @@ async def _admin_api(bot, action: str, req: dict) -> tuple[int, dict]:
         for _u in await db.users.find({"thread_id": tid}).to_list():
             await purge_person(bot, _u["_id"])
         await db.users.delete_many({"thread_id": tid})
+        await db.vkusers.delete_many({"thread_id": tid})  # (VK people of a deleted family too)
+        await db.vkfavs.delete_many({"tid": tid})
         await db.favs.delete_many({"tid": tid})
         await db.seen.delete_many({"tid": tid})
         await drop_guests(tid)

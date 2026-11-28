@@ -55,6 +55,8 @@ class VKError(Exception):
 def ru_date(day: str) -> str:
     try:
         y, m, d = (int(x) for x in day.split("-"))
+        if not (y and 1 <= m <= 12 and d):  # ("0000-00-00" = nobody knows the date)
+            return "Без даты"
         return f"{d} {MONTHS[m - 1]} {y}"
     except Exception:
         return "Без даты"

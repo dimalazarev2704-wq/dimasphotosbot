@@ -103,6 +103,7 @@ async def loop_order():
     except asyncio.CancelledError: pass
     vkbot.call = old
     check("events are switched on BEFORE asking for the feed", order[:2] == ["groups.setLongPollSettings", "groups.getLongPollServer"], order)
+check("unknown date reads 'Без даты'", vkbot.ru_date("0000-00-00") == "Без даты" and vkbot.ru_date("2026-06-03") == "3 июня 2026")
 asyncio.run(main()); asyncio.run(loop_order())
 bad = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(bad)}/{len(results)} passed"); sys.exit(1 if bad else 0)
