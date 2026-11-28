@@ -538,19 +538,20 @@ async def run(bot_module) -> None:
     """Long Poll forever. Never raises (the Telegram bot must keep running whatever happens here)."""
     global B, _http
     B = bot_module
-    _http = httpx.AsyncClient(timeout=40)
+    _http = httpx.AsyncClient(timeout=40) if httpx else None
     delay = 5
     settings_done = False
     while True:
         try:
-            srv = await call("groups.getLongPollServer", group_id=VK_GROUP_ID)
-            key, server, ts = srv["key"], srv["server"], srv["ts"]
-            if not settings_done:
+            if not settings_done:  # (switch the events on first: VK refuses the feed while Long Poll is off)
                 try:
                     await call("groups.setLongPollSettings", group_id=VK_GROUP_ID, enabled=1, api_version=API_V, message_new=1, message_event=1)
+                    settings_done = True
                 except VKError as e:
-                    log.warning("Couldn't switch on Long Poll events (%s). Turn on 'message_new' and 'message_event' in the community settings.", e)
-                settings_done = True
+                    log.warning("Couldn't switch on Long Poll events (%s). Turn on Bots Long Poll in the community: Manage > API usage > Bots Long Poll API, "
+                                "version %s, tick 'Incoming message' and 'Message event'. Make sure the key has the 'manage' right.", e, API_V)
+            srv = await call("groups.getLongPollServer", group_id=VK_GROUP_ID)
+            key, server, ts = srv["key"], srv["server"], srv["ts"]
             log.info("VK Long Poll is running")
             delay = 5
             while True:

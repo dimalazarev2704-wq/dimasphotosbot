@@ -92,6 +92,17 @@ async def main():
         await vkbot.on_message(msg(70, "hi")); await vkbot.on_message(msg(70, "A")); await vkbot.on_message(msg(70, "Smith")); await vkbot.on_message(msg(70, "111111"))
     sent.clear(); await vkbot.on_message(msg(70, "hi"))
     check("too many wrong codes locks them out", "Слишком много" in sent[-1]["message"] or "Слишком много" in "".join(x["message"] for x in sent), sent)
-asyncio.run(main())
+async def loop_order():
+    order = []
+    async def c(method, **p):
+        order.append(method)
+        if method == "groups.getLongPollServer": raise asyncio.CancelledError()
+        return 1
+    old = vkbot.call; vkbot.call = c
+    try: await vkbot.run(bot)
+    except asyncio.CancelledError: pass
+    vkbot.call = old
+    check("events are switched on BEFORE asking for the feed", order[:2] == ["groups.setLongPollSettings", "groups.getLongPollServer"], order)
+asyncio.run(main()); asyncio.run(loop_order())
 bad = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(bad)}/{len(results)} passed"); sys.exit(1 if bad else 0)
