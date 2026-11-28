@@ -407,55 +407,32 @@ async def claim_invite(peer: int, tok: str) -> bool:
 
 
 async def link_step(peer: int, text: str, state: dict | None) -> None:
+    """Linking by code only (the 6-digit code is enough; their first name comes from their VK profile)."""
     text = " ".join((text or "").split())
-    stage = (state or {}).get("stage")
-    lock = await B.locked_for(f"vk:{peer}")
+    key = f"vk:{peer}"
+    lock = await B.locked_for(key)
     if lock:  # (too many wrong codes: nothing works until the hour is over)
         await send(peer, f"Слишком много неверных попыток. Попробуйте через {max(1, -(-lock // 60))} мин.")
         return
-    if not stage:
-        await B.db.vkstate.update_one({"_id": peer}, {"$set": {"stage": "first", "at": datetime.now(timezone.utc)}}, upsert=True)
-        await send(peer, "Здравствуйте! 👋 Давайте найдём ваши фото. Как вас зовут (имя)?")
-        return
-    if stage == "first":
-        if not B.normalize(text) or len(text) > 40:
-            await send(peer, "Пожалуйста, напишите только своё имя.")
-            return
-        await B.db.vkstate.update_one({"_id": peer}, {"$set": {"stage": "last", "first": text}})
-        await send(peer, f"Приятно познакомиться, {text}! Какая фамилия у вашей семьи?")
-        return
-    if stage == "last":
-        if not B.normalize(text) or len(text) > 60:
-            await send(peer, "Пожалуйста, напишите фамилию семьи.")
-            return
-        await B.db.vkstate.update_one({"_id": peer}, {"$set": {"stage": "code", "last": text}})
-        await send(peer, "Спасибо! Теперь 6-значный код, который вам дали.\nНет кода? Попросите его у фотографа.")
-        return
-    # stage == code
-    key = f"vk:{peer}"
-    lock = await B.locked_for(key)
-    if lock:
-        await send(peer, f"Слишком много неверных попыток. Попробуйте через {max(1, -(-lock // 60))} мин.")
-        return
     code = re.sub(r"\D", "", text)
-    fam = near = None
-    if len(code) == 6:
-        fam = await B.db.families.find_one({"key": B.normalize(state["last"]), "code": code})
-        if not fam:
-            near = await B.db.families.find_one({"code": code})
-            if near and B.name_close(state["last"], near["name"]):
-                fam, near = near, None
+    if len(code) != 6:
+        asked = bool(state)
+        await B.db.vkstate.update_one({"_id": peer}, {"$set": {"stage": "code", "at": datetime.now(timezone.utc)}}, upsert=True)
+        await send(peer, ("Это не похоже на код. Пришлите 6 цифр." if asked and text else
+                          "Здравствуйте! 👋 Пришлите 6-значный код, который вам дали, и я открою ваши фото.\nНет кода? Попросите его у фотографа."))
+        return
+    fam = await B.db.families.find_one({"code": code})
     if not fam:
         locked = await B.record_fail(key)
         await B.db.vkstate.delete_one({"_id": peer})
-        if near and not locked:
-            await notify_owner(f"⚠️ {state['first']} {state['last']} (VK id {peer}) typed the right code of the {near['name']} family but wrote the last name as “{state['last']}”.")
         if locked:
-            await notify_owner(f"🔒 {state['first']} {state['last']} (VK id {peer}) entered wrong details {B.MAX_FAILS} times and is locked out for an hour.")
-        await send(peer, "Эти данные не подошли ни к одной семье." + (" Попробуйте позже." if locked else " Проверьте фамилию семьи и код. Напишите любое слово, чтобы начать заново."))
+            await notify_owner(f"🔒 VK id {peer} entered wrong codes {B.MAX_FAILS} times and is locked out for an hour.")
+        await send(peer, "Такого кода нет." + (" Слишком много попыток, попробуйте позже." if locked else " Проверьте код и пришлите его ещё раз."))
         return
-    user = await link_user(peer, fam, state["first"])
-    await send(peer, f"Вы в семье, {state['first']}! 🎉 Вот фотографии семьи {fam['name']}.", await main_keyboard(fam["thread_id"]))
+    first = await vk_first_name(peer)
+    await link_user(peer, fam, first)
+    await send(peer, f"Вы в семье, {first}! 🎉 Вот фотографии семьи {fam['name']}.", await main_keyboard(fam["thread_id"]))
+    await notify_owner(f"✅ {first} (VK id {peer}) joined the {fam['name']} family with the code. Not them? Use /unlink {peer} in that family's topic.")
 
 
 MENU_WORDS = {"меню", "начать", "start", "menu", "/start", "привет", "hi"}

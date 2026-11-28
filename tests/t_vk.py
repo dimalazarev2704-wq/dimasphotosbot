@@ -35,13 +35,14 @@ async def main():
                    {"message_id": 300, "thread_id": 5, "file_id": "V", "kind": "video", "date": "2026-06-02", "loc_id": "park", "location": "Парк"}]
     def msg(uid, text="", payload=None, ref=None):
         return {"from_id": uid, "peer_id": uid, "text": text, **({"payload": json.dumps(payload)} if payload else {}), **({"ref": ref} if ref else {})}
-    # --- linking by code
+    # --- linking by code only
     sent.clear(); await vkbot.on_message(msg(50, "hi"))
-    check("asks for the first name", "Как вас зовут" in sent[-1]["message"])
-    await vkbot.on_message(msg(50, "Мария")); await vkbot.on_message(msg(50, "Smith")); await vkbot.on_message(msg(50, "000000"))
-    check("wrong code refused, not linked", not d.vkusers.d and "не подошли" in sent[-1]["message"], sent[-1]["message"])
-    await vkbot.on_message(msg(50, "hi")); await vkbot.on_message(msg(50, "Мария")); await vkbot.on_message(msg(50, "Smith")); await vkbot.on_message(msg(50, "123456"))
-    check("right code links to the family", d.vkusers.d and d.vkusers.d[0]["thread_id"] == 5 and "Вы в семье" in sent[-1]["message"], d.vkusers.d)
+    check("asks for the code (no name questions)", "6-значный код" in sent[-1]["message"])
+    await vkbot.on_message(msg(50, "000000"))
+    check("wrong code refused, not linked", not d.vkusers.d and "Такого кода нет" in sent[-1]["message"], sent[-1]["message"])
+    await vkbot.on_message(msg(50, "hi")); await vkbot.on_message(msg(50, "123 456"))
+    check("right code links to the family (name from VK)", d.vkusers.d and d.vkusers.d[0]["thread_id"] == 5 and d.vkusers.d[0]["first_name"] == "Мария" and "Вы в семье" in sent[-1]["message"], d.vkusers.d)
+    check("owner told about the join", any(t[0] == 1 and "joined" in t[1] and "/unlink 50" in t[1] for t in tg.texts))
     kb = json.loads(sent[-1]["keyboard"]); labels = [b["action"]["label"] for r in kb["buttons"] for b in r]
     check("menu has the buttons (best, website)", "⭐ Лучшие" in labels and "🌐 Сайт" in labels and "📅 По датам" in labels, labels)
     # --- galleries
@@ -89,7 +90,7 @@ async def main():
     sent.clear(); k = await vkbot.notify_families([5]); check("new-photo note reaches VK people of the family only", k == 1 and sent[0]["peer_id"] == 50, sent)
     # --- lockout
     for i in range(5):
-        await vkbot.on_message(msg(70, "hi")); await vkbot.on_message(msg(70, "A")); await vkbot.on_message(msg(70, "Smith")); await vkbot.on_message(msg(70, "111111"))
+        await vkbot.on_message(msg(70, "111111"))
     sent.clear(); await vkbot.on_message(msg(70, "hi"))
     check("too many wrong codes locks them out", "Слишком много" in sent[-1]["message"] or "Слишком много" in "".join(x["message"] for x in sent), sent)
 async def loop_order():
