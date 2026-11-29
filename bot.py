@@ -5937,7 +5937,7 @@ def admin_home_markup() -> InlineKeyboardMarkup:
             [_btn("👀 Not opened yet", "a:no:0"), _btn("📸 Photographers", "a:lv:0")],
             [_btn("📲 Home-screen pop-up for everyone", "a:wa:0")],
             [_btn("📊 Stats", "a:stats")],
-        ]
+        ] + ([[_btn("🇷🇺 VK", "a:vk")]] if vkbot.enabled() else [])
     )
 
 
@@ -6145,6 +6145,144 @@ async def buttons_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         reply_markup=admin_pager(items, 0, "a:tr", "a:home"))
 
 
+# ---------- the VK panel (inside /admin) ----------
+
+def vk_status_line() -> str:
+    if vkbot.PAUSED:
+        return "⏸ Paused (people get a polite 'back soon')"
+    at = vkbot.STATS.get("poll_ok")
+    if at and (datetime.now(timezone.utc) - at).total_seconds() < 120:
+        return "✅ Running"
+    return "⚠️ Not connected right now (it keeps trying)"
+
+
+async def vk_home_view():
+    st = vkbot.STATS
+    n = await db.vkusers.count_documents({})
+    fams = {u["thread_id"] for u in await db.vkusers.find({}).to_list()}
+    text = (
+        "🇷🇺 VK\n\n"
+        f"Status: {vk_status_line()}\n"
+        f"Community: vk.com/club{vkbot.VK_GROUP_ID}\n"
+        f"People linked: {n} in {len(fams)} {'family' if len(fams) == 1 else 'families'}\n\n"
+        f"Since the last restart: {st['messages']} messages, {st['taps']} button taps, "
+        f"{st['photos']} photos and {st['files']} files copied to VK, {st['errors']} errors."
+        + (f"\nLast problem: {st['last_error']}" if st["last_error"] else "")
+    )
+    kb = InlineKeyboardMarkup([
+        [_btn("👥 People", "a:vkp:0"), _btn("📢 Message them", "a:vkm")],
+        [_btn("🔌 Test connection", "a:vkt"), _btn("▶️ Resume VK" if vkbot.PAUSED else "⏸ Pause VK", "a:vkx")],
+        [_btn("🧹 Clear photo copies", "a:vkc")],
+        [_btn("⬅️ Admin panel", "a:home")],
+    ])
+    return text, kb
+
+
+async def vk_families_with_people() -> list:
+    counts: dict = {}
+    for u in await db.vkusers.find({}).to_list():
+        counts[u["thread_id"]] = counts.get(u["thread_id"], 0) + 1
+    fams = await db.families.find({"thread_id": {"$in": list(counts)}}).sort("name", 1).to_list()
+    return [(f, counts[f["thread_id"]]) for f in fams]
+
+
+async def vk_admin(context, parts: list, show) -> None:
+    """Every tap on the VK part of /admin (callbacks a:vk...)."""
+    act = parts[1]
+    if act == "vk":
+        context.user_data.pop("adm", None)
+        await show(*await vk_home_view())
+    elif act == "vkp":  # families that have VK people
+        rows = await vk_families_with_people()
+        items = [(f"{f['name']} · {n}", f"a:vkf:{f['thread_id']}") for f, n in rows]
+        text = "👥 VK people by family" if rows else "No one has linked in VK yet."
+        await show(text, admin_pager(items, int(parts[2]) if len(parts) > 2 else 0, "a:vkp", "a:vk"))
+    elif act == "vkf":  # people of one family
+        tid = int(parts[2])
+        fam = await db.families.find_one({"thread_id": tid})
+        people = await db.vkusers.find({"thread_id": tid}).sort("first_name", 1).to_list()
+        if not fam or not people:
+            await show("No VK people in that family.", one_button("⬅️ Back", "a:vkp:0"))
+            return
+        lines = [f"• {p['first_name']} (VK id {p['_id']}) · joined {fmt_when(p.get('linked_at'))}" for p in people]
+        rows = [[_btn(f"❌ Remove {p['first_name']}"[:60], f"a:vku:{p['_id']}")] for p in people[:20]]
+        rows.append([_btn("⬅️ Back", "a:vkp:0")])
+        await show(f"👥 {fam['name']} family in VK\n\n" + "\n".join(lines), InlineKeyboardMarkup(rows))
+    elif act == "vku":  # ask before removing
+        u = await db.vkusers.find_one({"_id": int(parts[2])})
+        if not u:
+            await show("That person is already gone.", one_button("⬅️ Back", "a:vkp:0"))
+            return
+        await show(f"Remove {u['first_name']} (VK id {u['_id']}) from VK?\nThey can come back with the family code.",
+                   InlineKeyboardMarkup([[_btn("❌ Yes, remove", f"a:vky:{u['_id']}")], [_btn("Cancel", f"a:vkf:{u['thread_id']}")]]))
+    elif act == "vky":
+        uid = int(parts[2])
+        u = await db.vkusers.find_one({"_id": uid})
+        await db.vkusers.delete_one({"_id": uid})
+        await db.vkfavs.delete_many({"uid": uid})
+        await db.vkstate.delete_one({"_id": uid})
+        await show(f"✅ Removed {u['first_name'] if u else 'them'}.", one_button("⬅️ VK", "a:vk"))
+    elif act == "vkm":  # message VK people: who?
+        context.user_data.pop("adm", None)
+        rows = await vk_families_with_people()
+        total = sum(n for _, n in rows)
+        if not total:
+            await show("No one has linked in VK yet.", one_button("⬅️ VK", "a:vk"))
+            return
+        items = [(f"📣 All VK people ({total})", "a:vkma:all")] + [(f"{f['name']} · {n}", f"a:vkma:{f['thread_id']}") for f, n in rows]
+        await show("📢 Who should get the message?", admin_pager(items, int(parts[2]) if len(parts) > 2 else 0, "a:vkm", "a:vk"))
+    elif act == "vkma":  # audience chosen: now type the text
+        aud = parts[2]
+        context.user_data["adm"] = {"stage": "vk_msg", "aud": aud}
+        name = "all VK people" if aud == "all" else (await db.families.find_one({"thread_id": int(aud)}) or {"name": "that family"})["name"] + " family (VK)"
+        await show(f"✍️ Type the message for {name}. Write it in Russian if they read Russian.", one_button("Cancel", "a:vk"))
+    elif act == "vks":  # send it
+        adm = context.user_data.get("adm") or {}
+        if adm.get("stage") != "vk_ok":
+            await show("That message is no longer waiting. Start again.", one_button("⬅️ VK", "a:vk"))
+            return
+        context.user_data.pop("adm", None)
+        tids = None if adm["aud"] == "all" else [int(adm["aud"])]
+        await show("⏳ Sending…")
+        sent, failed = await vkbot.broadcast(adm["text"], tids)
+        await show(f"✅ Sent to {sent} {'person' if sent == 1 else 'people'}." + (f" {failed} could not be reached (they may have blocked messages)." if failed else ""),
+                   one_button("⬅️ VK", "a:vk"))
+    elif act == "vkt":  # is VK answering?
+        try:
+            r = await vkbot.call("groups.getById", group_id=vkbot.VK_GROUP_ID)
+            grp = (r.get("groups") if isinstance(r, dict) else r) or [{}]
+            msg = f"✅ VK answered. Community: {grp[0].get('name', '?')}.\nStatus: {vk_status_line()}"
+        except vkbot.VKError as e:
+            msg = f"⚠️ VK refused: {e}\nCheck the key's rights (messages, photos, docs, manage) and VK_GROUP_ID."
+        except Exception as e:
+            msg = f"⚠️ Couldn't reach VK: {type(e).__name__}"
+        await show(msg, one_button("⬅️ VK", "a:vk"))
+    elif act == "vkx":  # pause / resume
+        await vkbot.set_paused(not vkbot.PAUSED)
+        await show(*await vk_home_view())
+    elif act == "vkc":  # forget the copies of photos already uploaded to VK (they are copied again when opened)
+        r = await db.vkcache.delete_many({})
+        await show(f"🧹 Cleared {getattr(r, 'deleted_count', 0)} photo copies. They are copied again the next time someone opens them.",
+                   one_button("⬅️ VK", "a:vk"))
+
+
+async def vk_admin_text(update: Update, context: ContextTypes.DEFAULT_TYPE, adm: dict) -> None:
+    """The owner typed the text of a VK message."""
+    text = (update.message.text or "").strip()
+    if not text or len(text) > 3500:
+        await update.message.reply_text("Please send some text (not too long), or tap Cancel.")
+        return
+    if adm["aud"] == "all":
+        n, who = await db.vkusers.count_documents({}), "all VK people"
+    else:
+        tid = int(adm["aud"])
+        n = await db.vkusers.count_documents({"thread_id": tid})
+        who = ((await db.families.find_one({"thread_id": tid})) or {"name": "that"})["name"] + " family (VK)"
+    context.user_data["adm"] = {"stage": "vk_ok", "aud": adm["aud"], "text": text}
+    await update.message.reply_text(f"Send this to {who} ({n} {'person' if n == 1 else 'people'})?\n\n{text}",
+                                    reply_markup=InlineKeyboardMarkup([[_btn("✅ Send", "a:vks")], [_btn("Cancel", "a:vk")]]))
+
+
 async def admin_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     user = update.effective_user
     if not OWNER_ID:
@@ -6177,6 +6315,9 @@ async def handle_admin_text(update: Update, context: ContextTypes.DEFAULT_TYPE, 
         return
     if adm.get("stage") in ("ann", "ann_ok"):
         await handle_announce_text(update, context, adm)
+        return
+    if adm.get("stage") == "vk_msg":
+        await vk_admin_text(update, context, adm)
         return
     if adm.get("stage") in ("group_new", "group_rename"):
         gid = adm.get("gid")
@@ -6305,6 +6446,9 @@ async def on_admin_button(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     if action == "home":
         context.user_data.pop("adm", None)
         await show("👑 Admin panel", admin_home_markup())
+
+    elif action.startswith("vk") and vkbot.enabled():
+        await vk_admin(context, parts, show)
 
     elif action == "ms":  # conversations
         context.user_data.pop("adm", None)

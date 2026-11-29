@@ -469,6 +469,8 @@ The photos stay in Telegram (that is where you upload). The VK bot shows the sam
 4. On Render add `VK_TOKEN` (the key) and `VK_GROUP_ID` (the number), then Manual Deploy. The log says "VK bot is on" and "VK Long Poll is running".
 5. If the log says it couldn't switch on events, go to **Manage → API usage → Bots Long Poll API**, turn it on, choose API version 5.199 and tick **Incoming message** and **Message event** (callback button presses).
 
+**VK panel in Telegram:** send `/admin` and tap **🇷🇺 VK** (it appears only when VK is on). You see whether VK is running, how many people are linked, and counters since the last restart. Buttons: 👥 **People** (by family, remove someone), 📢 **Message them** (all VK people or one family; you type the text and confirm before it sends), 🔌 **Test connection** (does VK answer, and why not), ⏸ **Pause / Resume VK** (people get a polite "back soon"), 🧹 **Clear photo copies** (the photos copied to VK are copied again when opened).
+
 **Adding people:** they write to the community and send the 6-digit code (no name questions; their first name comes from their VK profile, and you get a Telegram note with a one-tap `/unlink` hint for every join). Or send `/invite` in a family's topic: it now also gives a VK link (`vk.me/club…?ref=…`) that works once, for 24 hours, the same as the Telegram link. `/members` shows VK people ("VK id") and `/unlink FirstName` removes them too. Leave `VK_TOKEN` empty to turn VK off; Telegram never depends on it.
 
 **Good to know:** the first time a photo is opened in VK it is copied to VK (a few seconds); after that it is remembered. VK photos are copied from Telegram, so a deleted Telegram photo may stay in VK chats until the cache expires (90 days).

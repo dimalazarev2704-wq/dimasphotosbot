@@ -34,12 +34,25 @@ DATES_PER_PAGE = 8
 UP_GATE = asyncio.Semaphore(2)  # (at most two uploads to VK at a time)
 
 B = None  # the bot module (database, family rules), set by run()
+PAUSED = False  # the owner can pause the VK side from /admin (people get a polite "back soon")
+STATS = {"since": datetime.now(timezone.utc), "messages": 0, "taps": 0, "photos": 0, "files": 0, "errors": 0, "last_error": "", "poll_ok": None}
 _http = None
 _locks: dict[int, asyncio.Lock] = {}
 _tasks: set = set()  # (keeps running handlers from being garbage-collected)
 
 MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"]
 COPYRIGHT_RU = "⚠️ Фото защищены авторским правом. Пожалуйста, не публикуйте и не пересылайте их без разрешения."
+
+
+def note_error(what) -> None:
+    STATS["errors"] += 1
+    STATS["last_error"] = str(what)[:200]
+
+
+async def set_paused(on: bool) -> None:
+    global PAUSED
+    PAUSED = bool(on)
+    await B.db.vkstate.update_one({"_id": "_paused"}, {"$set": {"on": PAUSED}}, upsert=True)
 
 
 def enabled() -> bool:
@@ -170,7 +183,9 @@ async def vk_photo(doc: dict, peer: int) -> str | None:
             att = f"photo{p['owner_id']}_{p['id']}" + (f"_{p['access_key']}" if p.get("access_key") else "")
         except (VKError, KeyError, IndexError, TypeError, ValueError, HTTP_ERROR) as e:
             log.warning("Uploading a photo to VK failed: %s", e)
+            note_error(e)
             return None
+    STATS["photos"] += 1
     await B.db.vkcache.update_one({"_id": key}, {"$set": {"att": att, "at": datetime.now(timezone.utc)}}, upsert=True)
     return att
 
@@ -193,7 +208,9 @@ async def vk_doc(doc: dict, peer: int) -> str | None:
             att = f"doc{d['owner_id']}_{d['id']}" + (f"_{d['access_key']}" if d.get("access_key") else "")
         except (VKError, KeyError, TypeError, ValueError, HTTP_ERROR) as e:
             log.warning("Uploading a file to VK failed: %s", e)
+            note_error(e)
             return None
+    STATS["files"] += 1
     await B.db.vkcache.update_one({"_id": key}, {"$set": {"att": att, "at": datetime.now(timezone.utc)}}, upsert=True)
     return att
 
@@ -442,6 +459,10 @@ async def on_message(m: dict) -> None:
     peer = m.get("from_id")
     if not isinstance(peer, int) or peer <= 0 or m.get("peer_id") != peer:  # only private chats with people
         return
+    STATS["messages"] += 1
+    if PAUSED:
+        await send(peer, "Бот временно на паузе. Пожалуйста, загляните немного позже. 🙏")
+        return
     user = await B.db.vkusers.find_one({"_id": peer})
     ref = str(m.get("ref") or "")
     if ref.startswith("inv_") and not user:
@@ -466,8 +487,11 @@ async def on_event(e: dict) -> None:
     peer, payload = e.get("user_id"), e.get("payload")
     if not isinstance(peer, int) or not isinstance(payload, dict):
         return
+    STATS["taps"] += 1
     user = await B.db.vkusers.find_one({"_id": peer})
     note = None
+    if PAUSED:
+        user, note = None, "Бот на паузе"
     if user:
         note = await do_command(peer, user, payload.get("c"), payload)
     try:
@@ -487,8 +511,9 @@ async def handle(update: dict) -> None:
                 await on_message(obj.get("message") or {})
             elif update.get("type") == "message_event":
                 await on_event(obj)
-        except Exception:
+        except Exception as e:
             log.exception("VK: handling an update failed")
+            note_error(e)
     if len(_locks) > 500:
         for k in [k for k, l in _locks.items() if not l.locked()]:
             _locks.pop(k, None)
@@ -496,18 +521,27 @@ async def handle(update: dict) -> None:
 
 # ---------- telling VK families about new photos ----------
 
-async def notify_families(tids: list, skip_peer: int | None = None) -> int:
-    """Short 'new photos' note to every VK person in these families. Returns how many got it."""
-    sent = 0
-    for u in await B.db.vkusers.find({"thread_id": {"$in": list(tids)}}).to_list():
+async def broadcast(text: str, tids: list | None = None, skip_peer: int | None = None) -> tuple[int, int]:
+    """Send a message to every VK person (or only those in these families). Returns (sent, failed)."""
+    q = {"thread_id": {"$in": list(tids)}} if tids is not None else {}
+    sent = failed = 0
+    for u in await B.db.vkusers.find(q).to_list():
         if u["_id"] == skip_peer:
             continue
         try:
-            await send(u["_id"], "📷 В вашей семейной галерее появились новые фото! Нажмите «Все фото».", await main_keyboard(u["thread_id"]))
+            await send(u["_id"], text, await main_keyboard(u["thread_id"]))
             sent += 1
         except Exception as e:
-            log.warning("VK notice failed for %s: %s", u["_id"], e)
+            failed += 1
+            log.warning("VK message failed for %s: %s", u["_id"], e)
+            note_error(e)
         await asyncio.sleep(0.1)
+    return sent, failed
+
+
+async def notify_families(tids: list, skip_peer: int | None = None) -> int:
+    """Short 'new photos' note to every VK person in these families. Returns how many got it."""
+    sent, _ = await broadcast("📷 В вашей семейной галерее появились новые фото! Нажмите «Все фото».", tids, skip_peer)
     return sent
 
 
@@ -516,8 +550,13 @@ async def notify_families(tids: list, skip_peer: int | None = None) -> int:
 async def run(bot_module) -> None:
     """Long Poll forever. Never raises (the Telegram bot must keep running whatever happens here)."""
     global B, _http
+    global PAUSED
     B = bot_module
     _http = httpx.AsyncClient(timeout=40) if httpx else None
+    try:
+        PAUSED = bool((await B.db.vkstate.find_one({"_id": "_paused"}) or {}).get("on"))
+    except Exception:
+        PAUSED = False
     delay = 5
     settings_done = False
     while True:
@@ -542,6 +581,7 @@ async def run(bot_module) -> None:
                         continue
                     break  # key expired or lost: ask for a new server
                 ts = d.get("ts", ts)
+                STATS["poll_ok"] = datetime.now(timezone.utc)
                 for u in d.get("updates", []):
                     t = asyncio.create_task(handle(u))
                     _tasks.add(t)
@@ -550,5 +590,6 @@ async def run(bot_module) -> None:
             raise
         except Exception as e:
             log.warning("VK Long Poll problem: %s (trying again in %s s)", e, delay)
+            note_error(e)
             await asyncio.sleep(delay)
             delay = min(delay * 2, 120)
