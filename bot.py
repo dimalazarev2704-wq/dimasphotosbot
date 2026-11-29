@@ -3691,10 +3691,6 @@ async def group_delete(gid, bot=None) -> tuple[int, dict]:
     return 200, {"ok": True}
 
 
-async def groups_of(tid: int) -> list[dict]:
-    return [g for g in await groups_list() if tid in g["tids"]]
-
-
 # Group media (photos/videos of a whole group) is stored ONCE, with a made-up negative "thread_id" per group
 # (real topic ids are positive, so it can never be a family). Every family in the group sees it, including
 # families added later, because what a family may see is worked out each time: its own id + its groups' ids.
