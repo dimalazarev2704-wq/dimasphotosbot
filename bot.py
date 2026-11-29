@@ -8067,7 +8067,8 @@ class WebDeps:
                 lambda: send_one(uid, caption=caption[:1000], protect_content=PROTECT_CONTENT, **arg),
                 retry_timeouts=True,
             )
-            await count_download(doc.get("thread_id"))
+            who = await db.users.find_one({"_id": uid})
+            await count_download((who or {}).get("thread_id") or doc.get("thread_id"))  # (the family of the person who saved it)
             return True
         except (TelegramError, RuntimeError):
             log.exception("Couldn't send a photo from the app")
