@@ -41,7 +41,6 @@ _locks: dict[int, asyncio.Lock] = {}
 _tasks: set = set()  # (keeps running handlers from being garbage-collected)
 
 MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"]
-COPYRIGHT_RU = "📷 Фото © Дима Лазарев. Их можно сохранять, использовать и публиковать. Будет приятно, если укажете автора."
 
 
 def note_error(what) -> None:
@@ -147,8 +146,7 @@ HELP = (
     "♥ Под фото нажмите номер, чтобы добавить его в избранное; «♥ Избранное» покажет их все.\n"
     "📥 «Оригиналы» присылает файлы в полном качестве.\n"
     "⭐ «Отзыв» — оставьте оценку и пару слов о съёмке.\n"
-    "🎬 Видео смотрите на сайте (кнопка «🌐 Сайт»).\n\n"
-    + COPYRIGHT_RU
+    "🎬 Видео смотрите на сайте (кнопка «🌐 Сайт»)."
 )
 
 
@@ -288,7 +286,7 @@ async def show_photos(peer: int, tid: int, spec: str, offset: int = 0) -> None:
         chunk = atts[i:i + 10]
         await send(peer, text if i == 0 else "…", kb if i == 0 and len(atts) <= 10 else None, ",".join(chunk) or None)
     if not more:
-        await send(peer, "Это всё! 📸\n\n" + COPYRIGHT_RU, await main_keyboard(tid))
+        await send(peer, "Это всё! 📸", await main_keyboard(tid))
 
 
 async def show_dates(peer: int, tid: int, page: int = 0) -> None:
@@ -375,7 +373,7 @@ async def do_command(peer: int, user: dict, cmd: str, p: dict) -> str | None:
         atts = [a for a in [await vk_doc(d, peer) for d in docs if d.get("kind") != "video"] if a]
         if not atts:
             return "Не получилось отправить файлы"
-        await send(peer, "📥 Оригиналы:\n\n" + COPYRIGHT_RU, None, ",".join(atts))
+        await send(peer, "📥 Оригиналы:", None, ",".join(atts))
         return "Отправляю файлы…"
     return None
 
