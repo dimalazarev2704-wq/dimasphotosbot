@@ -68,5 +68,22 @@ async def main():
     await bot.vk_admin(Ctx, ["a", "vkrdy", "r2"], show); check("deleted", len(d.reviews.d) == 1)
     await bot.vk_admin(Ctx, ["a", "vkr", "r2"], show); check("missing review handled", "already gone" in out[-1][0])
     await bot.vk_admin(Ctx, ["a", "vk"], show); check("VK home shows reviews button", any("Reviews" in b.text for r in out[-1][1].inline_keyboard for b in r))
-asyncio.run(main())
+async def catch():
+    d = fake.DB(); bot.db = d; vkbot.B = bot
+    import time
+    now = int(time.time())
+    d.vkusers.d += [{"_id": 50, "thread_id": 5, "first_name": "Мария", "linked_at": datetime.now(timezone.utc)}]
+    d.families.d += [{"_id": "a", "thread_id": 5, "name": "Smith"}]
+    items = [{"conversation": {"peer": {"id": 50, "type": "user"}}, "last_message": {"from_id": 50, "peer_id": 50, "text": "Доброго вечера!", "date": now - 7200}},
+             {"conversation": {"peer": {"id": 60, "type": "user"}}, "last_message": {"from_id": 60, "peer_id": 60, "text": "old", "date": now - 5 * 86400}},
+             {"conversation": {"peer": {"id": 2000000001, "type": "chat"}}, "last_message": {"from_id": 70, "peer_id": 2000000001, "text": "group", "date": now}},
+             {"conversation": {"peer": {"id": 80, "type": "user"}}, "last_message": {"from_id": -777, "peer_id": 80, "text": "bot said", "date": now}}]
+    async def gc(method, **p):
+        if method == "messages.getConversations": return {"items": items}
+        if method == "messages.send": sent.append(p)
+        return 1
+    vkbot.call = gc; sent.clear()
+    n = await vkbot.catch_up(); await asyncio.gather(*vkbot._tasks)
+    check("catch-up answers only the recent person waiting", n == 1 and len(sent) == 1 and sent[0]["peer_id"] == 50, (n, sent))
+asyncio.run(main()); asyncio.run(catch())
 bad = [n for n, ok in results if not ok]; print(f"{len(results)-len(bad)}/{len(results)} passed"); sys.exit(1 if bad else 0)

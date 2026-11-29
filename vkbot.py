@@ -612,6 +612,26 @@ async def notify_families(tids: list, skip_peer: int | None = None) -> int:
 
 # ---------- the loop ----------
 
+CATCHUP_HOURS = 48
+
+
+async def catch_up() -> int:
+    """Answers people whose last message is still waiting (it arrived while the bot was asleep or restarting;
+    the live feed only shows what happens from now on). Only the last 48 hours, and only people, not groups."""
+    r = await call("messages.getConversations", filter="unanswered", count=50)
+    n = 0
+    now = datetime.now(timezone.utc).timestamp()
+    for it in (r or {}).get("items", []):
+        last, peer = it.get("last_message") or {}, (it.get("conversation") or {}).get("peer") or {}
+        if peer.get("type") != "user" or last.get("from_id") != peer.get("id") or now - int(last.get("date") or 0) > CATCHUP_HOURS * 3600:
+            continue
+        t = asyncio.create_task(handle({"type": "message_new", "object": {"message": last}}))
+        _tasks.add(t)
+        t.add_done_callback(_tasks.discard)
+        n += 1
+    return n
+
+
 async def run(bot_module) -> None:
     """Long Poll forever. Never raises (the Telegram bot must keep running whatever happens here)."""
     global B, _http
@@ -624,6 +644,7 @@ async def run(bot_module) -> None:
         PAUSED = False
     delay = 5
     settings_done = False
+    caught_up = False
     while True:
         try:
             if not settings_done:  # (switch the events on first: VK refuses the feed while Long Poll is off)
@@ -637,6 +658,12 @@ async def run(bot_module) -> None:
             key, server, ts = srv["key"], srv["server"], srv["ts"]
             log.info("VK Long Poll is running")
             delay = 5
+            if not caught_up:
+                caught_up = True
+                try:
+                    log.info("VK: answered %s waiting message(s) from while the bot was away", await catch_up())
+                except Exception as e:
+                    log.warning("VK: couldn't look for waiting messages: %s", e)
             while True:
                 r = await _http.get(server, params={"act": "a_check", "key": key, "ts": ts, "wait": 25}, timeout=40)
                 d = r.json()
