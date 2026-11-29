@@ -471,6 +471,8 @@ The photos stay in Telegram (that is where you upload). The VK bot shows the sam
 
 **VK panel in Telegram:** send `/admin` and tap **🇷🇺 VK** (it appears only when VK is on). You see whether VK is running, how many people are linked, and counters since the last restart. Buttons: 👥 **People** (by family, remove someone), 📢 **Message them** (all VK people or one family; you type the text and confirm before it sends), 🔌 **Test connection** (does VK answer, and why not), ⏸ **Pause / Resume VK** (people get a polite "back soon"), 🧹 **Clear photo copies** (the photos copied to VK are copied again when opened).
 
+**Reviews:** in VK people tap **⭐ Отзыв**, choose 1–5 stars and write a few words (one review a day each). You get a Telegram message with **✅ Approve / 🙈 Hide**; nothing is public until you decide. In `/admin` → 🇷🇺 VK → **⭐ Reviews** you see them all, and an approved review has **📣 Post to the VK wall** (needs the key's `wall` right). Reviews show only the first name.
+
 **Adding people:** they write to the community and send the 6-digit code (no name questions; their first name comes from their VK profile, and you get a Telegram note with a one-tap `/unlink` hint for every join). Or send `/invite` in a family's topic: it now also gives a VK link (`vk.me/club…?ref=…`) that works once, for 24 hours, the same as the Telegram link. `/members` shows VK people ("VK id") and `/unlink FirstName` removes them too. Leave `VK_TOKEN` empty to turn VK off; Telegram never depends on it.
 
 **Good to know:** the first time a photo is opened in VK it is copied to VK (a few seconds); after that it is remembered. VK photos are copied from Telegram, so a deleted Telegram photo may stay in VK chats until the cache expires (90 days).

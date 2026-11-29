@@ -133,7 +133,7 @@ async def main_keyboard(tid: int) -> dict:
     rows.append(second)
     fam = await B.db.families.find_one({"thread_id": tid})
     url = B.web_link_url(fam) if fam else ""
-    last = [text_btn("❓ Помощь", "help")]
+    last = [text_btn("⭐ Отзыв", "review"), text_btn("❓ Помощь", "help")]
     if url:
         last.insert(0, link_btn("🌐 Сайт", url))
     rows.append(last)
@@ -146,6 +146,7 @@ HELP = (
     "⭐ Лучшие (если есть) — снимки, которые выбрал фотограф.\n"
     "♥ Под фото нажмите номер, чтобы добавить его в избранное; «♥ Избранное» покажет их все.\n"
     "📥 «Оригиналы» присылает файлы в полном качестве.\n"
+    "⭐ «Отзыв» — оставьте оценку и пару слов о съёмке.\n"
     "🎬 Видео смотрите на сайте (кнопка «🌐 Сайт»).\n\n"
     + COPYRIGHT_RU
 )
@@ -331,9 +332,16 @@ async def do_command(peer: int, user: dict, cmd: str, p: dict) -> str | None:
     """Runs one button/command. Returns a short note for the little pop-up (callback buttons), or None."""
     tid = user["thread_id"]
     if cmd in ("menu", "start"):
+        await B.db.vkstate.delete_one({"_id": peer})  # (Menu cancels a half-written review)
         await send(peer, f"Здравствуйте, {user['first_name']}! Что показать? 👇", await main_keyboard(tid))
     elif cmd == "help":
         await send(peer, HELP, await main_keyboard(tid))
+    elif cmd == "review":
+        return await start_review(peer)
+    elif cmd == "rate":
+        n = p.get("n")
+        if isinstance(n, int) and 1 <= n <= 5:
+            await ask_review_text(peer, n)
     elif cmd == "all":
         await show_photos(peer, tid, "a")
     elif cmd == "best":
@@ -370,6 +378,51 @@ async def do_command(peer: int, user: dict, cmd: str, p: dict) -> str | None:
         await send(peer, "📥 Оригиналы:\n\n" + COPYRIGHT_RU, None, ",".join(atts))
         return "Отправляю файлы…"
     return None
+
+
+# ---------- reviews (a person writes a few words; the owner approves in Telegram) ----------
+
+REVIEW_MAX = 600
+REVIEW_WAIT_MIN = 30  # (how long we wait for the text after the stars)
+
+
+def review_stars_keyboard() -> dict:
+    return {"inline": True, "buttons": [[cb_btn("⭐" * n, {"c": "rate", "n": n}) for n in (1, 2, 3)], [cb_btn("⭐" * n, {"c": "rate", "n": n}) for n in (4, 5)]]}
+
+
+async def start_review(peer: int) -> str | None:
+    now = datetime.now(timezone.utc)
+    for d in await B.db.reviews.find({"uid": peer}).to_list():
+        c = d.get("created")
+        if c and (now - c.replace(tzinfo=c.tzinfo or timezone.utc)).total_seconds() < 86400:
+            await send(peer, "Вы уже оставили отзыв сегодня. Спасибо! 🙏")
+        return None
+    await send(peer, "⭐ Как вам наши фото? Выберите оценку:", review_stars_keyboard())
+    return None
+
+
+async def ask_review_text(peer: int, stars: int) -> None:
+    stars = min(max(stars, 1), 5)
+    await B.db.vkstate.update_one({"_id": peer}, {"$set": {"rv": stars, "at": datetime.now(timezone.utc)}}, upsert=True)
+    await send(peer, f"{'⭐' * stars}\n\nНапишите пару слов об отзыве одним сообщением. Чтобы отменить, нажмите «Меню».")
+
+
+async def save_review(peer: int, user: dict, stars: int, text: str) -> None:
+    await B.db.vkstate.delete_one({"_id": peer})
+    doc = {"_id": secrets.token_hex(4), "uid": peer, "tid": user["thread_id"], "name": user.get("first_name") or "",
+           "stars": min(max(int(stars), 1), 5), "text": text.strip()[:REVIEW_MAX], "status": "pending", "created": datetime.now(timezone.utc)}
+    await B.db.reviews.insert_one(doc)
+    await send(peer, "Спасибо за отзыв! 🙏 Он очень важен для меня. Сначала я его прочитаю.", await main_keyboard(user["thread_id"]))
+    try:
+        await B.vk_review_notify(doc)
+    except Exception:
+        log.exception("VK: telling the owner about a review failed")
+
+
+async def wall_post(text: str) -> int:
+    """Posts to the community wall as the community."""
+    r = await call("wall.post", owner_id=-int(VK_GROUP_ID), from_group=1, message=text[:4000])
+    return int((r or {}).get("post_id") or 0)
 
 
 # ---------- people: linking ----------
@@ -477,6 +530,16 @@ async def on_message(m: dict) -> None:
         p = {}
     cmd = p.get("c") if isinstance(p, dict) else None
     if not cmd:
+        st = await B.db.vkstate.find_one({"_id": peer})
+        raw = (m.get("text") or "").strip()
+        if st and st.get("rv") and raw and raw.lower() not in MENU_WORDS:
+            at = st.get("at")
+            if at and (datetime.now(timezone.utc) - at.replace(tzinfo=at.tzinfo or timezone.utc)).total_seconds() < REVIEW_WAIT_MIN * 60:
+                if len(raw) < 3:
+                    await send(peer, "Напишите, пожалуйста, чуть подробнее. 🙂")
+                else:
+                    await save_review(peer, user, st["rv"], raw)
+                return
         t = (m.get("text") or "").strip().lower()
         cmd = "menu" if t in MENU_WORDS or not t else "help" if t in ("помощь", "help", "?") else "menu"
     await do_command(peer, user, cmd, p if isinstance(p, dict) else {})

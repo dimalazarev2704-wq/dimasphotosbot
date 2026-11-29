@@ -6157,6 +6157,7 @@ def vk_status_line() -> str:
 async def vk_home_view():
     st = vkbot.STATS
     n = await db.vkusers.count_documents({})
+    waiting = await db.reviews.count_documents({"status": "pending"})
     fams = {u["thread_id"] for u in await db.vkusers.find({}).to_list()}
     text = (
         "🇷🇺 VK\n\n"
@@ -6170,7 +6171,7 @@ async def vk_home_view():
     kb = InlineKeyboardMarkup([
         [_btn("👥 People", "a:vkp:0"), _btn("📢 Message them", "a:vkm")],
         [_btn("🔌 Test connection", "a:vkt"), _btn("▶️ Resume VK" if vkbot.PAUSED else "⏸ Pause VK", "a:vkx")],
-        [_btn("🧹 Clear photo copies", "a:vkc")],
+        [_btn(f"⭐ Reviews{f' ({waiting} new)' if waiting else ''}", "a:vkrv:0"), _btn("🧹 Clear photo copies", "a:vkc")],
         [_btn("⬅️ Admin panel", "a:home")],
     ])
     return text, kb
@@ -6184,9 +6185,74 @@ async def vk_families_with_people() -> list:
     return [(f, counts[f["thread_id"]]) for f in fams]
 
 
+async def vk_review_notify(doc: dict) -> None:
+    """Tells the owner a review came in, with the buttons to decide."""
+    if not OWNER_ID:
+        return
+    await tg_bot().send_message(OWNER_ID, f"⭐ New VK review\n\n{'⭐' * doc['stars']}\n{doc['text']}\n— {doc['name']}",
+                                reply_markup=InlineKeyboardMarkup([
+                                    [_btn("✅ Approve", f"a:vkra:{doc['_id']}"), _btn("🙈 Hide", f"a:vkrh:{doc['_id']}")],
+                                    [_btn("📋 All reviews", "a:vkrv:0")]]))
+
+
+def review_view(doc: dict) -> tuple[str, InlineKeyboardMarkup]:
+    state = {"pending": "⏳ waiting for you", "approved": "✅ approved", "hidden": "🙈 hidden"}.get(doc.get("status"), "")
+    text = f"{'⭐' * doc['stars']}  {state}\n\n{doc['text']}\n— {doc['name']}"
+    rows = []
+    if doc.get("status") != "approved":
+        rows.append([_btn("✅ Approve", f"a:vkra:{doc['_id']}")])
+    if doc.get("status") != "hidden":
+        rows.append([_btn("🙈 Hide", f"a:vkrh:{doc['_id']}")])
+    if doc.get("status") == "approved":
+        rows.append([_btn("📣 Post to the VK wall", f"a:vkrw:{doc['_id']}")])
+    rows.append([_btn("🗑 Delete", f"a:vkrd:{doc['_id']}"), _btn("⬅️ Back", "a:vkrv:0")])
+    return text, InlineKeyboardMarkup(rows)
+
+
 async def vk_admin(context, parts: list, show) -> None:
     """Every tap on the VK part of /admin (callbacks a:vk...)."""
     act = parts[1]
+    if act == "vkrv":  # the list of reviews, new ones first
+        docs = await db.reviews.find({}).sort("created", -1).to_list()
+        docs.sort(key=lambda d: d.get("status") != "pending")
+        icon = {"pending": "⏳", "approved": "✅", "hidden": "🙈"}
+        items = [(f"{icon.get(d.get('status'), '')} {'⭐' * d['stars']} {d['name']}: {d['text']}", f"a:vkr:{d['_id']}") for d in docs]
+        await show("⭐ Reviews from VK" if docs else "No reviews yet. People leave them with the ⭐ Отзыв button.",
+                   admin_pager(items, int(parts[2]) if len(parts) > 2 else 0, "a:vkrv", "a:vk"))
+    elif act in ("vkr", "vkra", "vkrh", "vkrw", "vkrd", "vkrdy"):
+        doc = await db.reviews.find_one({"_id": parts[2]})
+        if not doc:
+            await show("That review is already gone.", one_button("⬅️ Reviews", "a:vkrv:0"))
+            return
+        if act == "vkra":
+            await db.reviews.update_one({"_id": doc["_id"]}, {"$set": {"status": "approved"}})
+            doc["status"] = "approved"
+        elif act == "vkrh":
+            await db.reviews.update_one({"_id": doc["_id"]}, {"$set": {"status": "hidden"}})
+            doc["status"] = "hidden"
+        elif act == "vkrd":
+            await show("Delete this review for good?\n\n" + doc["text"],
+                       InlineKeyboardMarkup([[_btn("🗑 Yes, delete", f"a:vkrdy:{doc['_id']}")], [_btn("Cancel", f"a:vkr:{doc['_id']}")]]))
+            return
+        elif act == "vkrdy":
+            await db.reviews.delete_one({"_id": doc["_id"]})
+            await show("🗑 Deleted.", one_button("⬅️ Reviews", "a:vkrv:0"))
+            return
+        elif act == "vkrw":
+            if doc.get("status") != "approved":
+                await show("Approve it first.", one_button("⬅️ Back", f"a:vkr:{doc['_id']}"))
+                return
+            try:
+                await vkbot.wall_post(f"{'⭐' * doc['stars']}\n\n«{doc['text']}»\n\n— {doc['name']}")
+                msg = "✅ Posted on your VK wall."
+            except vkbot.VKError as e:
+                msg = f"⚠️ VK refused: {e}\nThe key needs the 'wall' right."
+            except Exception as e:
+                msg = f"⚠️ Couldn't post: {type(e).__name__}"
+            await show(msg, one_button("⬅️ Back", f"a:vkr:{doc['_id']}"))
+            return
+        await show(*review_view(doc))
+        return
     if act == "vk":
         context.user_data.pop("adm", None)
         await show(*await vk_home_view())
