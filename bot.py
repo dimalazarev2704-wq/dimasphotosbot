@@ -4369,24 +4369,45 @@ def ago_text(dt) -> str:
     return f"{d} day{'s' if d != 1 else ''} ago"
 
 
+async def away_text(ru: bool = False) -> str:
+    """The owner's "I'm away" note (empty when away mode is off)."""
+    d = await db.meta.find_one({"_id": "away"}) or {}
+    if not d.get("on"):
+        return ""
+    return (d.get("text") or "").strip() or (f"🌙 {OWNER_NAME} сейчас не на связи и ответит, как только вернётся." if ru else f"🌙 {OWNER_NAME} is away right now and will answer as soon as he's back.")
+
+
+async def count_download(tid, n: int = 1) -> None:
+    """One more full-quality photo saved by a family (shown in the family's activity)."""
+    if tid is None or n < 1:
+        return
+    try:
+        await db.families.update_one({"thread_id": tid}, {"$inc": {"dl": n}, "$set": {"dl_at": datetime.now(timezone.utc)}})
+    except Exception:
+        log.warning("Couldn't count a download")
+
+
 async def family_activity(tid: int) -> dict:
     """When somebody in the family last opened the app, whether they have seen the newest photos, and their hearts."""
     people = await db.users.find({"thread_id": tid, "pending": {"$ne": True}}).to_list()
     opens = [as_utc(u["last_open"]) for u in people if u.get("last_open")]
+    opens += [as_utc(v["last_active"]) for v in await db.vkusers.find({"thread_id": tid}).to_list() if v.get("last_active")]  # (VK people count too)
     last = max(opens) if opens else None
     newest = await db.photos.find({"thread_id": tid, "sug": {"$ne": True}, "added": {"$exists": True}}).sort([("added", -1)]).limit(1).to_list()
     newest_at = as_utc(newest[0]["added"]) if newest else None
     saw = None if newest_at is None else bool(last and last >= newest_at)
-    return {"last": last, "saw": saw, "favs": await db.favs.count_documents({"tid": tid})}
+    fam = await db.families.find_one({"thread_id": tid}) or {}
+    return {"last": last, "saw": saw, "favs": await db.favs.count_documents({"tid": tid}), "dl": int(fam.get("dl") or 0), "dl_at": fam.get("dl_at")}
 
 
 def activity_line(a: dict) -> str:
     saw = "" if a["saw"] is None else (" · saw the newest photos: yes" if a["saw"] else " · saw the newest photos: NO")
-    return f"👀 Last opened the app: {ago_text(a['last'])}{saw}\n♥ Favorites: {a['favs']}"
+    dl = f"\n📥 Full-quality photos saved: {a['dl']}" + (f" (last {ago_text(a['dl_at'])})" if a.get("dl_at") else "") if a.get("dl") else "\n📥 Full-quality photos saved: none yet"
+    return f"👀 Last opened the app: {ago_text(a['last'])}{saw}\n♥ Favorites: {a['favs']}{dl}"
 
 
 async def remind_unopened(bot) -> None:
-    """Once per "new photos" message: if nobody in the family opened the app within REMIND_DAYS, send each person one reminder."""
+    """Once per "new photos" message: if nobody in the family (Telegram or VK) opened it within REMIND_DAYS, send each person one reminder."""
     cutoff = datetime.now(timezone.utc) - timedelta(days=REMIND_DAYS)
     for fam in await db.families.find({"notified_at": {"$lte": cutoff}, "reminded": False}).to_list():
         tid, notified = fam["thread_id"], as_utc(fam["notified_at"])
@@ -4394,9 +4415,16 @@ async def remind_unopened(bot) -> None:
         if not getattr(r, "modified_count", 1):
             continue
         people = [u for u in await db.users.find({"thread_id": tid, "pending": {"$ne": True}}).to_list() if u["_id"] != OWNER_ID]
-        if not people or any(u.get("last_open") and as_utc(u["last_open"]) >= notified for u in people):
+        vk_people = await db.vkusers.find({"thread_id": tid}).to_list() if vkbot.enabled() else []
+        if not people and not vk_people:
             continue
-        await send_reminders(bot, people)
+        if any(u.get("last_open") and as_utc(u["last_open"]) >= notified for u in people) or \
+                any(v.get("last_active") and as_utc(v["last_active"]) >= notified for v in vk_people):
+            continue
+        if people:
+            await send_reminders(bot, people)
+        if vk_people:
+            await vkbot.remind(vk_people)
 
 
 async def send_reminders(bot, people: list[dict]) -> int:
@@ -5426,7 +5454,8 @@ async def save_comment(bot, uid: int, text) -> tuple[int, dict]:
                                               "(I couldn't post this in the Messages topic. Answer it in the app: Admin → Messages.)")
         except TelegramError:
             pass
-    return 200, {"message": f"✅ Sent to {OWNER_NAME}. Thank you!", "id": cid}
+    away = await away_text()
+    return 200, {"message": f"✅ Sent to {OWNER_NAME}. Thank you!" + (f"\n\n{away}" if away else ""), "id": cid}
 
 
 async def send_chat_message(bot, uid: int, text) -> tuple[int, dict]:
@@ -5932,7 +5961,7 @@ def admin_home_markup() -> InlineKeyboardMarkup:
             [_btn("🏷 Groups", "a:gr:0"), _btn("👥 Users", "a:us:0")],
             [_btn("👀 Not opened yet", "a:no:0"), _btn("📸 Photographers", "a:lv:0")],
             [_btn("📲 Home-screen pop-up for everyone", "a:wa:0")],
-            [_btn("📊 Stats", "a:stats")],
+            [_btn("🌙 Away mode", "a:aw"), _btn("📊 Stats", "a:stats")],
         ] + ([[_btn("🇷🇺 VK", "a:vk")]] if vkbot.enabled() else [])
     )
 
@@ -6392,6 +6421,15 @@ async def handle_admin_text(update: Update, context: ContextTypes.DEFAULT_TYPE, 
     if adm.get("stage") == "vk_msg":
         await vk_admin_text(update, context, adm)
         return
+    if adm.get("stage") == "away_text":
+        t = (update.message.text or "").strip()
+        if not t or len(t) > 400:
+            await update.message.reply_text("Please send a short note (under 400 characters), or tap Cancel.")
+            return
+        context.user_data.pop("adm", None)
+        await db.meta.update_one({"_id": "away"}, {"$set": {"text": t, "on": True}}, upsert=True)
+        await update.message.reply_text("✅ Saved, and away mode is ON.", reply_markup=one_button("🌙 Away mode", "a:aw"))
+        return
     if adm.get("stage") in ("group_new", "group_rename"):
         gid = adm.get("gid")
         if adm["stage"] == "group_new":
@@ -6522,6 +6560,26 @@ async def on_admin_button(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 
     elif action.startswith("vk") and vkbot.enabled():
         await vk_admin(context, parts, show)
+
+    elif action in ("aw", "awt", "awx", "awr"):  # the "I'm away" auto-note
+        d = await db.meta.find_one({"_id": "away"}) or {}
+        if action == "awt":
+            await db.meta.update_one({"_id": "away"}, {"$set": {"on": not d.get("on")}}, upsert=True)
+        elif action == "awr":
+            await db.meta.update_one({"_id": "away"}, {"$set": {"text": ""}}, upsert=True)
+        elif action == "awx":
+            context.user_data["adm"] = {"stage": "away_text"}
+            await show("✍️ Type the note people should see while you're away (they see it right after they message you, in Telegram, the app and VK).",
+                       one_button("Cancel", "a:aw"))
+            return
+        context.user_data.pop("adm", None)
+        d = await db.meta.find_one({"_id": "away"}) or {}
+        on = bool(d.get("on"))
+        await show("🌙 Away mode: " + ("ON" if on else "off") + "\n\nWhile it's on, people who message you get a short note that you'll answer when you're back. "
+                   "Your own replies still go out as usual.\n\nNote shown (Telegram / app):\n" + (await away_text() or (d.get("text") or "").strip() or f"🌙 {OWNER_NAME} is away right now and will answer as soon as he's back."),
+                   InlineKeyboardMarkup([[_btn("⏸ Turn off" if on else "🌙 Turn on", "a:awt")],
+                                         [_btn("✍️ Change the note", "a:awx"), _btn("↩️ Default note", "a:awr")],
+                                         [_btn("⬅️ Admin panel", "a:home")]]))
 
     elif action == "ms":  # conversations
         context.user_data.pop("adm", None)
@@ -8009,6 +8067,7 @@ class WebDeps:
                 lambda: send_one(uid, caption=caption[:1000], protect_content=PROTECT_CONTENT, **arg),
                 retry_timeouts=True,
             )
+            await count_download(doc.get("thread_id"))
             return True
         except (TelegramError, RuntimeError):
             log.exception("Couldn't send a photo from the app")

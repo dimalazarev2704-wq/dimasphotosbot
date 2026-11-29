@@ -374,6 +374,7 @@ async def do_command(peer: int, user: dict, cmd: str, p: dict) -> str | None:
         if not atts:
             return "Не получилось отправить файлы"
         await send(peer, "📥 Оригиналы:", None, ",".join(atts))
+        await B.count_download(tid, len(atts))
         return "Отправляю файлы…"
     return None
 
@@ -522,6 +523,7 @@ async def on_message(m: dict) -> None:
     if not user:
         await link_step(peer, m.get("text") or "", await B.db.vkstate.find_one({"_id": peer}))
         return
+    await touch(peer)
     try:
         p = json.loads(m.get("payload") or "{}")
     except ValueError:
@@ -540,7 +542,32 @@ async def on_message(m: dict) -> None:
                 return
         t = (m.get("text") or "").strip().lower()
         cmd = "menu" if t in MENU_WORDS or not t else "help" if t in ("помощь", "help", "?") else "menu"
+        if t and t not in MENU_WORDS and t not in ("помощь", "help", "?"):  # (a real message for the owner: say so if he's away)
+            note = await B.away_text(True)
+            if note:
+                await send(peer, note)
     await do_command(peer, user, cmd, p if isinstance(p, dict) else {})
+
+
+async def touch(peer: int) -> None:
+    """Remembers when this person last used the bot (the owner sees it, and reminders skip active people)."""
+    try:
+        await B.db.vkusers.update_one({"_id": peer}, {"$set": {"last_active": datetime.now(timezone.utc)}})
+    except Exception:
+        pass
+
+
+async def remind(people: list) -> int:
+    """The gentle "new photos are waiting" message to VK people. Returns how many it reached."""
+    n = 0
+    for u in people:
+        try:
+            await send(u["_id"], "👋 Для вас появились новые фото, они вас ждут!", await main_keyboard(u["thread_id"]))
+            n += 1
+        except Exception:
+            pass
+        await asyncio.sleep(0.1)
+    return n
 
 
 async def on_event(e: dict) -> None:
@@ -550,6 +577,8 @@ async def on_event(e: dict) -> None:
         return
     STATS["taps"] += 1
     user = await B.db.vkusers.find_one({"_id": peer})
+    if user:
+        await touch(peer)
     note = None
     if PAUSED:
         user, note = None, "Бот на паузе"

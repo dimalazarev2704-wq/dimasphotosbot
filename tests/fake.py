@@ -60,6 +60,8 @@ def _match(doc,q):
                     if val==a: return False
                 elif op=="$gt":
                     if val is None or not val>a: return False
+                elif op=="$lte":
+                    if val is None or not val<=a: return False
                 else: raise NotImplementedError(op)
         else:
             if val!=v: return False
