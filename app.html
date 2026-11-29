@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <title>Photos</title>
+<meta name="theme-color" content="#223f4c">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Italiana&display=swap" rel="stylesheet">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{
@@ -160,6 +163,33 @@ nav button.on{background:color-mix(in srgb,var(--btn) 14%,transparent);color:var
 .person{display:flex;align-items:center;gap:12px}
 .person .who{flex:1;min-width:0}
 .brand{display:block;margin:12px auto 12px;width:62%;max-width:230px;border-radius:16px;box-shadow:0 10px 22px -14px #0008}
+
+/* ---- brand theme: slate blue, thin serif headings, orange buttons (same look as the home page) ---- */
+:root{--bg:#223f4c;--text:#e8eeed;--hint:#a9bec3;--btn:#d9500f;--btntext:#fff;--sec:#2c4e5c;--line:rgba(232,238,237,.18);--pop:#f5b54e;--serif:"Italiana","Cormorant Garamond",Georgia,serif}
+html{background:#223f4c}
+body{min-height:100vh;background:
+ linear-gradient(100deg,transparent 0 6%,rgba(255,255,255,.07) 11%,transparent 21%),
+ linear-gradient(104deg,transparent 58%,rgba(255,255,255,.07) 65%,transparent 77%),
+ radial-gradient(120% 30% at 15% 0%,rgba(255,255,255,.12),transparent 60%),
+ linear-gradient(165deg,#3d6a7a 0%,#2d5361 30%,#223f4c 70%,#1d3743 100%) #223f4c}
+h1,h2,.hero h2{font-family:var(--serif);font-weight:400;letter-spacing:.06em}
+h1{font-size:1.7em;text-transform:uppercase;letter-spacing:.09em}
+h2{font-size:1.3em}
+.hero,.card,.row,.stat,.msg{border:1px solid var(--line)}
+.hero{background:rgba(255,255,255,.06)}
+.card,.row,.stat,.msg{background:rgba(255,255,255,.07)}
+.cta,.card .btns button,.small,#selbar button,.chip.on{background:var(--btn);color:#fff}
+.cta{border-radius:6px;letter-spacing:.06em;text-transform:uppercase;font-size:.85em;box-shadow:0 8px 20px -10px #e8591a}
+.cta.alt,.card .btns button.alt{background:rgba(255,255,255,.08);color:var(--text);border:1px solid var(--line);box-shadow:none}
+.cta.danger,.card .btns button.danger{background:#b3261e;color:#fff}
+.chip{background:rgba(255,255,255,.08);border:1px solid var(--line)}
+.grid button,.tile,.row img{border-radius:6px}
+nav{background:rgba(29,55,67,.92);border:1px solid var(--line)}
+nav button.on{color:#f5b54e}
+.tile .cap b{font-family:var(--serif);font-weight:400;letter-spacing:.05em;font-size:1.05em}
+.bubble.me{background:#2a6f80}
+.banner{background:var(--btn)}
+input[type=text],input[type=date],input[type=datetime-local],textarea,select{background:rgba(255,255,255,.08);color:var(--text);border-color:var(--line)}
 </style>
 </head>
 <body>
@@ -180,7 +210,7 @@ nav button.on{background:color-mix(in srgb,var(--btn) 14%,transparent);color:var
 <script>
 "use strict";
 const tg = window.Telegram && Telegram.WebApp;
-if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} try { tg.setHeaderColor('#223f4c'); tg.setBackgroundColor('#223f4c'); } catch (e) {} }
 // in a normal browser (not inside Telegram): a friendly "you're offline" page instead of the browser's error
 if (!(tg && tg.initData) && "serviceWorker" in navigator) { try { navigator.serviceWorker.register("/sw.js").catch(() => {}); } catch (e) {} }
 const initData = (tg && tg.initData) || "";
