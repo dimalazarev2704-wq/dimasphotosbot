@@ -6147,6 +6147,8 @@ async def buttons_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
 
 # ---------- the VK panel (inside /admin) ----------
 
+_VK_JOBS: set = set()  # (running VK message jobs; kept so they aren't garbage-collected)
+
 def vk_status_line() -> str:
     if vkbot.PAUSED:
         return "⏸ Paused (people get a polite 'back soon')"
@@ -6243,10 +6245,19 @@ async def vk_admin(context, parts: list, show) -> None:
             return
         context.user_data.pop("adm", None)
         tids = None if adm["aud"] == "all" else [int(adm["aud"])]
-        await show("⏳ Sending…")
-        sent, failed = await vkbot.broadcast(adm["text"], tids)
-        await show(f"✅ Sent to {sent} {'person' if sent == 1 else 'people'}." + (f" {failed} could not be reached (they may have blocked messages)." if failed else ""),
-                   one_button("⬅️ VK", "a:vk"))
+        await show("⏳ Sending… (you can keep using the bot; I'll update this message when it's done)")
+
+        async def job():  # (in the background, so a long list doesn't hold up everyone else's taps)
+            try:
+                sent, failed = await vkbot.broadcast(adm["text"], tids)
+                await show(f"✅ Sent to {sent} {'person' if sent == 1 else 'people'}." + (f" {failed} could not be reached (they may have blocked messages)." if failed else ""),
+                           one_button("⬅️ VK", "a:vk"))
+            except Exception:
+                log.exception("VK broadcast failed")
+                await show("⚠️ The message could not be sent. Check 🔌 Test connection.", one_button("⬅️ VK", "a:vk"))
+        t = asyncio.create_task(job())
+        _VK_JOBS.add(t)
+        t.add_done_callback(_VK_JOBS.discard)
     elif act == "vkt":  # is VK answering?
         try:
             r = await vkbot.call("groups.getById", group_id=vkbot.VK_GROUP_ID)

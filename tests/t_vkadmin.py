@@ -49,10 +49,10 @@ async def main():
     class Upd: message = Msg()
     await bot.vk_admin_text(Upd(), ctx, ctx.user_data["adm"])
     check("preview before sending", "Send this to Smith family (VK) (1 person)" in replies[-1][0] and ctx.user_data["adm"]["stage"] == "vk_ok", replies[-1][0])
-    sent.clear(); await bot.vk_admin(ctx, ["a", "vks"], show)
+    sent.clear(); await bot.vk_admin(ctx, ["a", "vks"], show); await asyncio.gather(*bot._VK_JOBS)
     check("sent only to that family", len(sent) == 1 and sent[0]["peer_id"] == 51 and sent[0]["message"] == "Всем привет!" and "Sent to 1 person" in out[-1][0], (sent, out[-1][0]))
     await bot.vk_admin(ctx, ["a", "vks"], show); check("can't send twice", "no longer waiting" in out[-1][0])
-    ctx.user_data["adm"] = {"stage": "vk_ok", "aud": "all", "text": "hi"}; sent.clear(); await bot.vk_admin(ctx, ["a", "vks"], show)
+    ctx.user_data["adm"] = {"stage": "vk_ok", "aud": "all", "text": "hi"}; sent.clear(); await bot.vk_admin(ctx, ["a", "vks"], show); await asyncio.gather(*bot._VK_JOBS)
     check("send to everyone", {x["peer_id"] for x in sent} == {51, 52}, sent)
     # test, pause, cache
     await bot.vk_admin(ctx, ["a", "vkt"], show); check("test connection", "VK answered" in out[-1][0] and "Фотографии Димы" in out[-1][0], out[-1][0])
@@ -60,6 +60,7 @@ async def main():
     vkbot.call = refuse; await bot.vk_admin(ctx, ["a", "vkt"], show); check("failed test says why", "VK refused" in out[-1][0] and "bad key" in out[-1][0]); vkbot.call = fake_call
     await bot.vk_admin(ctx, ["a", "vkx"], show); check("pause on", vkbot.PAUSED and "Paused" in out[-1][0] and "▶️ Resume VK" in labels(out[-1][1]))
     sent.clear(); await vkbot.on_message({"from_id": 51, "peer_id": 51, "text": "привет"}); check("paused: people get a polite note", len(sent) == 1 and "на паузе" in sent[0]["message"])
+    sent.clear(); k = await vkbot.notify_families([5, 6]); check("paused: no automatic new-photo notices", k == 0 and not sent)
     await bot.vk_admin(ctx, ["a", "vkx"], show); check("resume", not vkbot.PAUSED)
     await bot.vk_admin(ctx, ["a", "vkc"], show); check("photo copies cleared", not d.vkcache.d)
 asyncio.run(main())

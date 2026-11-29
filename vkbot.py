@@ -541,6 +541,8 @@ async def broadcast(text: str, tids: list | None = None, skip_peer: int | None =
 
 async def notify_families(tids: list, skip_peer: int | None = None) -> int:
     """Short 'new photos' note to every VK person in these families. Returns how many got it."""
+    if PAUSED:  # (while paused, no automatic notices either)
+        return 0
     sent, _ = await broadcast("📷 В вашей семейной галерее появились новые фото! Нажмите «Все фото».", tids, skip_peer)
     return sent
 
