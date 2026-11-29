@@ -473,6 +473,8 @@ The photos stay in Telegram (that is where you upload). The VK bot shows the sam
 
 **Reviews:** in VK people tap **⭐ Отзыв**, choose 1–5 stars and write a few words (one review a day each). You get a Telegram message with **✅ Approve / 🙈 Hide**; nothing is public until you decide. In `/admin` → 🇷🇺 VK → **⭐ Reviews** you see them all, and an approved review has **📣 Post to the VK wall** (needs the key's `wall` right). Reviews show only the first name.
 
+**Email (optional, free):** for relatives who don't use Telegram or VK. Make a free account at brevo.com (about 300 emails a day), go to *SMTP & API → API keys*, create a key, and under *Senders* verify the address you want mail to come from. In Render add `BREVO_API_KEY`, `EMAIL_FROM` (that verified address) and, if you like, `EMAIL_FROM_NAME`. Then in `/admin` open a family and tap **✉️ Email** to add addresses (up to 6 per family). Each new address gets a short hello with the family's private link. After that, the "new photos" note and the 3-day reminder go to them too. Every email has an unsubscribe link (one tap, with Undo), and an unsubscribed address is never mailed again.
+
 **Away mode:** `/admin` → 🌙 Away mode turns on a short note (you can write your own) that people see right after they message you, in Telegram, the app and VK. Your replies still go out as normal.
 
 **Reminders and activity:** if nobody in a family (Telegram *or* VK) opens new photos within 3 days, each person gets one gentle reminder. A family's page in `/admin` shows when they last opened the photos, whether they saw the newest ones, their favorites, and how many full-quality photos they saved.

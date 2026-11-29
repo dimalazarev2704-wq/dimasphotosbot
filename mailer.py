@@ -1,0 +1,124 @@
+"""Email for families (optional, free): "new photos" notices and reminders to addresses the photographer added.
+
+Uses Brevo's free plan (about 300 emails a day) over HTTPS, so there is nothing to install. Needs three settings:
+BREVO_API_KEY, EMAIL_FROM (a sender address verified in Brevo), and WEBAPP_URL (for the unsubscribe link).
+People can unsubscribe with one tap; their address is then never mailed again."""
+import html as _html
+import logging
+import os
+import re
+import secrets
+from datetime import datetime, timezone
+
+try:
+    import httpx
+except ImportError:  # (only in the offline test sandbox)
+    httpx = None
+
+log = logging.getLogger("photobot.mail")
+
+API_KEY = os.getenv("BREVO_API_KEY", "").strip()
+FROM = os.getenv("EMAIL_FROM", "").strip()
+FROM_NAME = (os.getenv("EMAIL_FROM_NAME", "") or os.getenv("OWNER_NAME", "") or "Dima's Photos").strip()[:60]
+BASE = (os.getenv("WEBAPP_URL", "") or os.getenv("RENDER_EXTERNAL_URL", "")).strip().rstrip("/")
+API = "https://api.brevo.com/v3/smtp/email"
+MAX_PER_FAMILY = 6
+EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,24}$")
+
+
+def enabled() -> bool:
+    return bool(API_KEY and FROM and BASE.startswith("https://") and httpx)
+
+
+def clean(addr) -> str:
+    a = (addr or "").strip().lower() if isinstance(addr, str) else ""
+    return a if len(a) <= 120 and EMAIL_RE.match(a) else ""
+
+
+async def send(to: str, subject: str, text: str, html: str, unsub_url: str = "") -> bool:
+    body = {"sender": {"name": FROM_NAME, "email": FROM}, "to": [{"email": to}], "subject": subject[:200],
+            "textContent": text, "htmlContent": html}
+    if unsub_url:
+        body["headers"] = {"List-Unsubscribe": f"<{unsub_url}>"}
+    try:
+        async with httpx.AsyncClient(timeout=20) as c:
+            r = await c.post(API, json=body, headers={"api-key": API_KEY, "accept": "application/json"})
+        if r.status_code >= 300:
+            log.warning("Email to a family address was refused (%s): %s", r.status_code, r.text[:200])
+            return False
+        return True
+    except Exception as e:
+        log.warning("Email failed: %s", type(e).__name__)
+        return False
+
+
+def wrap(owner: str, lines: list[str], link: str, button: str, unsub_url: str) -> tuple[str, str]:
+    """(plain text, html) for one email."""
+    text = "\n\n".join(lines) + (f"\n\n{button}: {link}" if link else "") + f"\n\nYou get this because {owner} added your address. Unsubscribe: {unsub_url}\n"
+    paras = "".join(f'<p style="margin:0 0 14px">{_html.escape(l)}</p>' for l in lines)
+    btn = (f'<p style="margin:22px 0"><a href="{_html.escape(link)}" style="background:#d9500f;color:#fff;text-decoration:none;'
+           f'padding:12px 22px;border-radius:6px;font-weight:600">{_html.escape(button)}</a></p>') if link else ""
+    html = ('<div style="font-family:Georgia,serif;background:#223f4c;padding:28px 12px"><div style="max-width:480px;margin:auto;background:#f6f3ee;'
+            f'border-radius:10px;padding:26px;color:#223f4c;font-size:16px;line-height:1.5">{paras}{btn}'
+            f'<p style="margin:22px 0 0;font-size:12px;color:#6b7c82">You get this because {_html.escape(owner)} added your address. '
+            f'<a href="{_html.escape(unsub_url)}" style="color:#6b7c82">Unsubscribe</a></p></div></div>')
+    return text, html
+
+
+async def add(db, tid: int, addr: str, by: str = "owner"):
+    """Saves an address for a family. Returns the doc, or "bad" / "dup" / "full"."""
+    a = clean(addr)
+    if not a:
+        return "bad"
+    if await db.emails.find_one({"_id": a}):
+        return "dup"
+    if await db.emails.count_documents({"tid": tid}) >= MAX_PER_FAMILY:
+        return "full"
+    doc = {"_id": a, "tid": tid, "token": secrets.token_urlsafe(16), "unsub": False, "by": by, "at": datetime.now(timezone.utc)}
+    await db.emails.insert_one(doc)
+    return doc
+
+
+def unsub_link(doc: dict) -> str:
+    return f"{BASE}/unsub/{doc['token']}"
+
+
+async def set_unsub(db, token: str, off: bool) -> bool:
+    d = await db.emails.find_one({"token": token}) if isinstance(token, str) and 10 <= len(token) <= 60 else None
+    if not d:
+        return False
+    await db.emails.update_one({"_id": d["_id"]}, {"$set": {"unsub": off}})
+    return True
+
+
+async def welcome(doc: dict, owner: str, fam_name: str, link: str) -> bool:
+    lines = [f"Hello! {owner} added this address so you can get a note when new photos are ready for the {fam_name} family.",
+             "Your photos stay private. This link opens them:"]
+    text, html = wrap(owner, lines, link, "Open my photos", unsub_link(doc))
+    return await send(doc["_id"], f"{owner} will email you when new photos are ready", text, html, unsub_link(doc))
+
+
+async def notify(db, tids: list, owner: str, kind: str = "new") -> int:
+    """The "new photos" note (or the gentle reminder) to every subscribed address of these families. Returns how many were sent."""
+    n = 0
+    for tid in tids:
+        fam = await db.families.find_one({"thread_id": tid})
+        if not fam:
+            continue
+        link = f"{BASE}/w/{fam['web']}" if fam.get("web") else ""
+        for d in await db.emails.find({"tid": tid, "unsub": False}).to_list():
+            if kind == "new":
+                subject, lines = f"New photos from {owner}", [f"{owner} added new photos for the {fam['name']} family. They're ready for you."]
+            else:
+                subject, lines = f"Your new photos are waiting", [f"{owner} added new photos a few days ago, and they're still waiting for you."]
+            text, html = wrap(owner, lines, link, "Open my photos", unsub_link(d))
+            if await send(d["_id"], subject, text, html, unsub_link(d)):
+                n += 1
+    return n
+
+
+def page(title: str, body: str, undo: str = "") -> bytes:
+    link = f'<p><a href="{_html.escape(undo)}" style="color:#f5b54e">Undo</a></p>' if undo else ""
+    return (f'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{_html.escape(title)}</title>'
+            '<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#223f4c;color:#e8eeed;font-family:Georgia,serif;text-align:center">'
+            f'<div style="padding:24px;max-width:420px"><h1 style="font-weight:400;letter-spacing:.06em">{_html.escape(title)}</h1><p>{_html.escape(body)}</p>{link}</div>').encode()

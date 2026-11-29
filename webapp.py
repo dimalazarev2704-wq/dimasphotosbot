@@ -21,6 +21,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qsl, urlsplit
 
+import mailer
 import passkeys
 
 log = logging.getLogger("photobot.web")
@@ -632,6 +633,15 @@ class WebApp:
                 return Resp(200, b"ok", "text/plain")
             if path == "/app" and method == "GET":
                 return self.page()
+            if method == "GET" and (m := re.fullmatch(r"/(unsub|resub)/([A-Za-z0-9_-]{10,60})", path)):  # the one-tap email unsubscribe (and its undo)
+                off = m.group(1) == "unsub"
+                ok = await mailer.set_unsub(self.d.db(), m.group(2), off)
+                hdr = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer"}
+                if not ok:
+                    return Resp(404, mailer.page("Link not found", "This link isn't valid any more."), "text/html; charset=utf-8", hdr)
+                return Resp(200, mailer.page("You're unsubscribed" if off else "You're back on the list",
+                                             "You won't get these emails any more." if off else "You'll get a note when new photos are ready.",
+                                             f"/{'resub' if off else 'unsub'}/{m.group(2)}"), "text/html; charset=utf-8", hdr)
             if method == "GET" and path == "/logo.png":  # (the picture itself, for the connect screen)
                 lp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logo.png")
                 if os.path.exists(lp):

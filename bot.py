@@ -145,6 +145,7 @@ log = logging.getLogger("photobot")
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
 
+import mailer  # (optional free email through Brevo; only runs when BREVO_API_KEY and EMAIL_FROM are set)
 import vkbot  # (the VK front; only runs when VK_TOKEN and VK_GROUP_ID are set)
 _APP = None  # the Telegram application (set in post_init)
 
@@ -2468,6 +2469,11 @@ async def on_notify_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         await asyncio.sleep(0.05)
     if vkbot.enabled():
         sent += await vkbot.notify_families(info.get("tids") or [info["tid"]])
+    if mailer.enabled():
+        try:
+            sent += await mailer.notify(db, info.get("tids") or [info["tid"]], OWNER_NAME, "new")
+        except Exception:
+            log.exception("Email notice failed")
     await show(
         f"✅ Told {sent} {'person' if sent == 1 else 'people'} in the {info['name']} {'group' if info.get('group') else 'family'}."
         + (f" {failed} couldn't be reached." if failed else "")
@@ -4416,7 +4422,8 @@ async def remind_unopened(bot) -> None:
             continue
         people = [u for u in await db.users.find({"thread_id": tid, "pending": {"$ne": True}}).to_list() if u["_id"] != OWNER_ID]
         vk_people = await db.vkusers.find({"thread_id": tid}).to_list() if vkbot.enabled() else []
-        if not people and not vk_people:
+        has_mail = mailer.enabled() and await db.emails.count_documents({"tid": tid, "unsub": False}) > 0
+        if not people and not vk_people and not has_mail:
             continue
         if any(u.get("last_open") and as_utc(u["last_open"]) >= notified for u in people) or \
                 any(v.get("last_active") and as_utc(v["last_active"]) >= notified for v in vk_people):
@@ -4425,6 +4432,11 @@ async def remind_unopened(bot) -> None:
             await send_reminders(bot, people)
         if vk_people:
             await vkbot.remind(vk_people)
+        if has_mail:
+            try:
+                await mailer.notify(db, [tid], OWNER_NAME, "remind")
+            except Exception:
+                log.exception("Email reminder failed")
 
 
 async def send_reminders(bot, people: list[dict]) -> int:
@@ -6071,7 +6083,7 @@ async def family_page(tid: int):
             [_btn("📤 Add photos", f"a:phf:{tid}"), _btn("🗑 Remove photos", f"a:rmf:{tid}:0")],
             [_btn("👥 Members", f"a:mem:{tid}"), _btn("🔄 New code", f"a:nc:{tid}")],
             [_btn("➕ Add person by ID", f"a:ap:{tid}"), _btn("💬 Welcome message", f"a:inv:{tid}")],
-            [_btn("🌐 Web link", f"a:wl:{tid}")],
+            [_btn("🌐 Web link", f"a:wl:{tid}")] + ([_btn("✉️ Email", f"a:em:{tid}")] if mailer.enabled() else []),
             [_btn("👁 Browse as this family", f"a:cnf:{tid}"), _btn("❌ Delete family", f"a:df:{tid}")],
             *([[_btn(f"⭐ Clear best shots ({best})", f"a:bsx:{tid}")]] if best else []),
             [_btn("⬅️ Families", "a:fl:0")],
@@ -6430,6 +6442,24 @@ async def handle_admin_text(update: Update, context: ContextTypes.DEFAULT_TYPE, 
     if adm.get("stage") == "vk_msg":
         await vk_admin_text(update, context, adm)
         return
+    if adm.get("stage") == "email_add":
+        tid = adm["tid"]
+        fam = await db.families.find_one({"thread_id": tid})
+        res = await mailer.add(db, tid, update.message.text or "")
+        back = one_button("✉️ Emails", f"a:em:{tid}")
+        if res == "bad":
+            await update.message.reply_text("That doesn't look like an email address. Type it again, or tap Cancel.")
+            return
+        context.user_data.pop("adm", None)
+        if res == "dup":
+            await update.message.reply_text("That address is already in the bot.", reply_markup=back)
+        elif res == "full":
+            await update.message.reply_text(f"A family can have {mailer.MAX_PER_FAMILY} addresses at most.", reply_markup=back)
+        else:
+            ok = await mailer.welcome(res, OWNER_NAME, (fam or {}).get("name", ""), web_link_url(fam or {}))
+            await update.message.reply_text("✅ Added, and I sent a hello." if ok else
+                                            "✅ Added, but the hello couldn't be sent. Check BREVO_API_KEY and that EMAIL_FROM is a verified sender in Brevo.", reply_markup=back)
+        return
     if adm.get("stage") == "away_text":
         t = (update.message.text or "").strip()
         if not t or len(t) > 400:
@@ -6569,6 +6599,29 @@ async def on_admin_button(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 
     elif action.startswith("vk") and vkbot.enabled():
         await vk_admin(context, parts, show)
+
+    elif action in ("em", "ema", "emd", "emx") and mailer.enabled():  # a family's email addresses
+        tid = int(parts[2])
+        fam = await need_family(tid)
+        if not fam:
+            return
+        if action == "ema":
+            context.user_data["adm"] = {"stage": "email_add", "tid": tid}
+            await show(f"✍️ Type the email address for the {fam['name']} family. I'll send it a short hello with their private link.", one_button("Cancel", f"a:em:{tid}"))
+            return
+        if action == "emd":
+            docs = await db.emails.find({"tid": tid}).sort("_id", 1).to_list()
+            if parts[3].isdigit() and int(parts[3]) < len(docs):
+                await db.emails.delete_one({"_id": docs[int(parts[3])]["_id"]})
+        context.user_data.pop("adm", None)
+        docs = await db.emails.find({"tid": tid}).sort("_id", 1).to_list()
+        lines = [f"• {d['_id']}" + (" (unsubscribed)" if d.get("unsub") else "") for d in docs]
+        rows = [[_btn(f"🗑 {d['_id']}"[:40], f"a:emd:{tid}:{i}")] for i, d in enumerate(docs)]
+        if len(docs) < mailer.MAX_PER_FAMILY:
+            rows.append([_btn("➕ Add an address", f"a:ema:{tid}")])
+        rows.append([_btn("⬅️ Back", f"a:f:{tid}")])
+        await show(f"✉️ {fam['name']} family emails\n\n" + ("\n".join(lines) if lines else "No addresses yet.") +
+                   "\n\nThey get the \"new photos\" note and the 3-day reminder, with a link to unsubscribe.", InlineKeyboardMarkup(rows))
 
     elif action in ("aw", "awt", "awx", "awr"):  # the "I'm away" auto-note
         d = await db.meta.find_one({"_id": "away"}) or {}
@@ -7229,6 +7282,7 @@ async def on_admin_button(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         await drop_scheduled_for([], tid)
         await db.users.delete_many({"thread_id": tid})
         await db.vkusers.delete_many({"thread_id": tid})  # (VK people of a deleted family too)
+        await db.emails.delete_many({"tid": tid})
         await db.vkfavs.delete_many({"tid": tid})
         await db.favs.delete_many({"tid": tid})
         await db.seen.delete_many({"tid": tid})
@@ -7872,6 +7926,7 @@ async def _admin_api(bot, action: str, req: dict) -> tuple[int, dict]:
             await purge_person(bot, _u["_id"])
         await db.users.delete_many({"thread_id": tid})
         await db.vkusers.delete_many({"thread_id": tid})  # (VK people of a deleted family too)
+        await db.emails.delete_many({"tid": tid})
         await db.vkfavs.delete_many({"tid": tid})
         await db.favs.delete_many({"tid": tid})
         await db.seen.delete_many({"tid": tid})
