@@ -69,5 +69,19 @@ async def main():
     sent.clear(); await bot.remind_unopened(bot.tg_bot())
     check("quiet VK family reminded, active one not", [x["peer_id"] for x in sent] == [61] and "новые фото" in sent[0]["message"], sent)
     sent.clear(); await bot.remind_unopened(bot.tg_bot()); check("only once", not sent)
-asyncio.run(main())
+async def lists():
+    d = fake.DB(); bot.db = d; vkbot.B = bot
+    now = datetime.now(timezone.utc)
+    d.families.d += [{"_id": "a", "thread_id": 5, "name": "Smith"}]
+    d.users.d += [{"_id": 1000, "thread_id": 5, "first_name": "Tom", "linked_at": now}]
+    d.vkusers.d += [{"_id": 50, "thread_id": 5, "first_name": "Мария", "linked_at": now}]
+    t, m = await bot.users_view(0)
+    check("Telegram Users list shows VK people", "Мария" in t and "VK id 50" in t and "Tom" in t and "2 in total" in t, t)
+    check("app's users list is unchanged (no VK)", len(await bot.users_rows()) == 1)
+    t, m = await bot.members_view(5)
+    cbs = [b.callback_data for r in m.inline_keyboard for b in r]
+    check("family members include VK with a remove button", "🇷🇺 Мария (VK id 50)" in t and "Tom" in t and "a:vku:50" in cbs, (t, cbs))
+    d.users.d.clear()
+    t, m = await bot.members_view(5); check("VK-only family shows its people", "Мария" in t and "No one" not in t)
+asyncio.run(main()); asyncio.run(lists())
 bad = [n for n, ok in results if not ok]; print(f"{len(results)-len(bad)}/{len(results)} passed"); sys.exit(1 if bad else 0)

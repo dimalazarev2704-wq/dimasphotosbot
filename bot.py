@@ -5828,7 +5828,7 @@ def _btn(text: str, cb: str) -> InlineKeyboardButton:
     return InlineKeyboardButton(text, callback_data=cb)
 
 
-async def users_rows(gid: str | None = None) -> list[dict]:
+async def users_rows(gid: str | None = None, with_vk: bool = False) -> list[dict]:
     """Everyone who ever started the bot or is in it, newest first, with where they stand."""
     fams = {f["thread_id"]: f.get("name", "?") for f in await db.families.find().to_list()}
     people: dict = {}
@@ -5858,6 +5858,10 @@ async def users_rows(gid: str | None = None) -> list[dict]:
     for p in rows:
         p.setdefault("status", "👋 Started the bot, not in a family yet")
         p["linked"] = bool(p.get("linked"))
+    if with_vk and vkbot.enabled():  # (people who joined through VK; only the Telegram /admin list shows them)
+        for v in await db.vkusers.find({}).to_list():
+            rows.append({"id": v["_id"], "name": v.get("first_name") or "", "username": "", "at": v.get("linked_at"), "seen": v.get("last_active") or v.get("linked_at"),
+                         "status": f"🇷🇺 VK · {fams.get(v.get('thread_id'), '?')} family", "tid": v.get("thread_id"), "linked": True, "vk": True})
     keep = await filter_tids(gid) if gid else None
     if keep is not None:
         rows = [p for p in rows if p.get("tid") in keep]
@@ -5870,11 +5874,11 @@ def user_line(p: dict) -> str:
     who = (p["name"] or "(no name)")[:40]
     if p.get("username"):
         who += f" @{p['username'][:32]}"
-    return f"{who}\n   {p['status'][:70]} · ID {p['id']}" + (f" · started {fmt_when(p['at'])}" if p.get("at") else "")
+    return f"{who}\n   {p['status'][:70]} · {'VK id' if p.get('vk') else 'ID'} {p['id']}" + (f" · started {fmt_when(p['at'])}" if p.get("at") else "")
 
 
 async def users_view(page: int, gid: str | None = None):
-    rows = await users_rows(gid)
+    rows = await users_rows(gid, with_vk=True)
     keep = await filter_tids(gid) if gid else None
     gid = gid if keep is not None else None
     filt = await group_filter_rows("a:us", gid)
@@ -6084,9 +6088,13 @@ async def members_view(tid: int):
     rows = [[_btn(f"Unlink {p['first_name']}"[:40], f"a:ul:{tid}:{p['_id']}"),
              _btn(f"📸 Photographer: {line_state_label(p)} · {p['first_name']}"[:40], f"a:ln:{tid}:{p['_id']}")]
             for p in people[:25]]
+    vk_people = await db.vkusers.find({"thread_id": tid}).sort("first_name", 1).to_list() if vkbot.enabled() else []
+    rows += [[_btn(f"🇷🇺 Remove {v['first_name']} (VK)"[:40], f"a:vku:{v['_id']}")] for v in vk_people[:15]]
     rows.append([_btn("⬅️ Back", f"a:f:{tid}")])
-    if not people:
+    if not people and not vk_people:
         text = f"No one has linked to the {fam['name']} family yet."
+    elif not people:
+        text = f"👥 {fam['name']} family members:\n" + "\n".join(f"• 🇷🇺 {v['first_name']} (VK id {v['_id']})" for v in vk_people[:15])
     else:
         lines = [
             f"• {p['first_name']} (id {p['_id']}" + (f", @{p['username']}" if p.get("username") else "") + ")"
@@ -6098,6 +6106,7 @@ async def members_view(tid: int):
         text = f"👥 {fam['name']} family members:\n" + "\n".join(lines)
         if len(people) > 25:
             text += f"\n…and {len(people) - 25} more."
+        text += "".join(f"\n• 🇷🇺 {v['first_name']} (VK id {v['_id']})" for v in vk_people[:15])
     return text, InlineKeyboardMarkup(rows)
 
 
