@@ -55,7 +55,11 @@ async def send(to: str, subject: str, text: str, html: str, unsub_url: str = "")
 def wrap(owner: str, lines: list[str], link: str, button: str, unsub_url: str) -> tuple[str, str]:
     """(plain text, html) for one email."""
     text = "\n\n".join(lines) + (f"\n\n{button}: {link}" if link else "") + f"\n\nYou get this because {owner} added your address. Unsubscribe: {unsub_url}\n"
-    paras = "".join(f'<p style="margin:0 0 14px">{_html.escape(l)}</p>' for l in lines)
+    def para(l: str) -> str:
+        e = _html.escape(l)
+        e = re.sub(r"(https?://[^\s<]+)", r'<a href="\1" style="color:#d9500f">\1</a>', e)
+        return f'<p style="margin:0 0 14px">{e}</p>'
+    paras = "".join(para(l) for l in lines)
     btn = (f'<p style="margin:22px 0"><a href="{_html.escape(link)}" style="background:#d9500f;color:#fff;text-decoration:none;'
            f'padding:12px 22px;border-radius:6px;font-weight:600">{_html.escape(button)}</a></p>') if link else ""
     html = ('<div style="font-family:Georgia,serif;background:#223f4c;padding:28px 12px"><div style="max-width:480px;margin:auto;background:#f6f3ee;'
@@ -91,11 +95,17 @@ async def set_unsub(db, token: str, off: bool) -> bool:
     return True
 
 
-async def welcome(doc: dict, owner: str, fam_name: str, link: str) -> bool:
-    lines = [f"Hello! {owner} added this address so you can get a note when new photos are ready for the {fam_name} family.",
-             "Your photos stay private. This link opens them:" if link else "Your photos stay private; you open them with your family's code."]
+async def welcome(doc: dict, owner: str, fam_name: str, link: str, code: str = "", tg_url: str = "", vk_url: str = "") -> bool:
+    """The setup email: three ways to get to the photos (website, Telegram, VK), each with what to do."""
+    lines = [f"Hello! {owner} set up private photos for the {fam_name} family. Pick whichever way is easiest for you:"]
+    lines.append("1) On the website (nothing to install): tap the button below." if link else "1) On the website: open " + f"{BASE}/web and enter your family code.")
+    if tg_url:
+        lines.append(f"2) In Telegram: open {tg_url} and press Start" + (f", then send this code: {code}" if code else "."))
+    if vk_url:
+        lines.append(f"{3 if tg_url else 2}) In VK: open {vk_url}, write a message" + (f", then send this code: {code}" if code else "."))
+    lines.append("Your photos stay private. Please don't share the code or the link with anyone outside your family.")
     text, html = wrap(owner, lines, link or f"{BASE}/web", "Open my photos", unsub_link(doc))
-    return await send(doc["_id"], f"{owner} will email you when new photos are ready", text, html, unsub_link(doc))
+    return await send(doc["_id"], f"{owner} set up your family's photos", text, html, unsub_link(doc))
 
 
 async def notify(db, tids: list, owner: str, kind: str = "new") -> int:

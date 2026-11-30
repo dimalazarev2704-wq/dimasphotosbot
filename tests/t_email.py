@@ -18,7 +18,7 @@ class TG:
 async def main():
     d = fake.DB(); bot.db = d; bot._APP = type("A", (), {"bot": TG()})()
     now = datetime.now(timezone.utc)
-    d.families.d += [{"_id": "a", "thread_id": 5, "name": "Smith", "web": "WEBTOKEN12345"}]
+    d.families.d += [{"_id": "a", "thread_id": 5, "name": "Smith", "web": "WEBTOKEN12345", "code": "123456"}]
     check("enabled with the settings", mailer.enabled())
     check("clean accepts/rejects", mailer.clean(" Mom@Example.COM ") == "mom@example.com" and not mailer.clean("nope") and not mailer.clean("a@b") and not mailer.clean(None) and not mailer.clean("a b@c.com"))
     r = await mailer.add(d, 5, "Mom@Example.com")
@@ -30,8 +30,11 @@ async def main():
     d.emails.d[:] = [x for x in d.emails.d if x["_id"] in ("mom@example.com",)]
     await mailer.add(d, 5, "dad@example.com")
     # hello
-    mails.clear(); ok = await mailer.welcome(r, "Dima", "Smith", "https://x.dev/w/WEBTOKEN12345")
-    check("welcome has the private link and unsubscribe", ok and "w/WEBTOKEN12345" in mails[0]["text"] and "/unsub/" in mails[0]["text"] and "Unsubscribe" in mails[0]["html"], mails)
+    mails.clear(); ok = await mailer.welcome(r, "Dima", "Smith", "https://x.dev/w/WEBTOKEN12345", "123456", "https://t.me/bot", "https://vk.me/club777")
+    t = mails[0]["text"]
+    check("setup email: website, Telegram, VK, code, unsubscribe", ok and "w/WEBTOKEN12345" in t and "1) On the website" in t and "2) In Telegram: open https://t.me/bot" in t and "3) In VK: open https://vk.me/club777" in t and t.count("123456") == 2 and "/unsub/" in t, t)
+    check("links are clickable in the html", 'href="https://t.me/bot"' in mails[0]["html"] and "Open my photos" in mails[0]["html"])
+    mails.clear(); await mailer.welcome(r, "Dima", "Smith", "", "123456", "", ""); check("no VK/Telegram: only the website step", "2)" not in mails[0]["text"] and "/web" in mails[0]["text"])
     # notify
     mails.clear(); n = await mailer.notify(d, [5], "Dima", "new")
     check("new-photos note goes to everyone subscribed", n == 2 and {m["to"] for m in mails} == {"mom@example.com", "dad@example.com"} and "New photos from Dima" in mails[0]["subject"])
@@ -81,7 +84,9 @@ async def main():
     await bot.handle_admin_text(Upd(), ctx, ctx.user_data["adm"]); check("bad address asks again", "doesn't look like" in replies[-1] and ctx.user_data.get("adm"))
     Msg.text = "gran@example.com"; mails.clear()
     await bot.handle_admin_text(Upd(), ctx, ctx.user_data["adm"])
-    check("good address saved and hello sent", await d.emails.find_one({"_id": "gran@example.com"}) and mails and mails[0]["to"] == "gran@example.com" and "sent a hello" in replies[-1], replies)
+    check("good address saved and setup email sent", await d.emails.find_one({"_id": "gran@example.com"}) and mails and mails[0]["to"] == "gran@example.com" and "setup steps" in replies[-1] and "t.me/" in mails[0]["text"] and "123456" in mails[0]["text"], (replies, mails))
+    mails.clear(); await bot.on_admin_button(U("a:emr:5"), ctx)
+    check("resend sends to everyone subscribed", len(mails) == len([x for x in d.emails.d if x["tid"] == 5 and not x["unsub"]]) and "Sent the setup steps" in out[-1][0], (len(mails), out[-1][0]))
     await bot.on_admin_button(U("a:emd:5:0"), ctx); check("remove works", len(await d.emails.find({"tid": 5}).to_list()) == 2)
 asyncio.run(main())
 bad = [n for n, ok in results if not ok]; print(f"{len(results)-len(bad)}/{len(results)} passed"); sys.exit(1 if bad else 0)

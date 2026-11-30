@@ -6235,6 +6235,16 @@ async def vk_families_with_people() -> list:
     return [(f, counts[f["thread_id"]]) for f in fams]
 
 
+def setup_email_args(fam: dict) -> dict:
+    """What the setup email needs for a family: private web link, family code, and the Telegram / VK addresses."""
+    try:
+        uname = tg_bot().username or BOT_USERNAME_FALLBACK
+    except Exception:
+        uname = BOT_USERNAME_FALLBACK
+    return {"link": web_link_url(fam), "code": str(fam.get("code") or ""), "tg_url": f"https://t.me/{uname}",
+            "vk_url": f"https://vk.me/club{vkbot.VK_GROUP_ID}" if vkbot.enabled() else ""}
+
+
 async def vk_review_notify(doc: dict) -> None:
     """Tells the owner a review came in, with the buttons to decide."""
     if not OWNER_ID:
@@ -6456,8 +6466,9 @@ async def handle_admin_text(update: Update, context: ContextTypes.DEFAULT_TYPE, 
         elif res == "full":
             await update.message.reply_text(f"A family can have {mailer.MAX_PER_FAMILY} addresses at most.", reply_markup=back)
         else:
-            ok = await mailer.welcome(res, OWNER_NAME, (fam or {}).get("name", ""), web_link_url(fam or {}))
-            await update.message.reply_text("✅ Added, and I sent a hello." if ok else
+            a = setup_email_args(fam or {})
+            ok = await mailer.welcome(res, OWNER_NAME, (fam or {}).get("name", ""), a["link"], a["code"], a["tg_url"], a["vk_url"])
+            await update.message.reply_text("✅ Added, and I emailed them the setup steps (website, Telegram, VK)." if ok else
                                             "✅ Added, but the hello couldn't be sent. Check BREVO_API_KEY and that EMAIL_FROM is a verified sender in Brevo.", reply_markup=back)
         return
     if adm.get("stage") == "away_text":
@@ -6600,7 +6611,7 @@ async def on_admin_button(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     elif action.startswith("vk") and vkbot.enabled():
         await vk_admin(context, parts, show)
 
-    elif action in ("em", "ema", "emd", "emx") and mailer.enabled():  # a family's email addresses
+    elif action in ("em", "ema", "emd", "emr") and mailer.enabled():  # a family's email addresses
         tid = int(parts[2])
         fam = await need_family(tid)
         if not fam:
@@ -6613,15 +6624,24 @@ async def on_admin_button(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             docs = await db.emails.find({"tid": tid}).sort("_id", 1).to_list()
             if parts[3].isdigit() and int(parts[3]) < len(docs):
                 await db.emails.delete_one({"_id": docs[int(parts[3])]["_id"]})
+        note = ""
+        if action == "emr":  # send the setup steps again
+            a = setup_email_args(fam)
+            sent_n = 0
+            for d in await db.emails.find({"tid": tid, "unsub": False}).to_list():
+                sent_n += bool(await mailer.welcome(d, OWNER_NAME, fam["name"], a["link"], a["code"], a["tg_url"], a["vk_url"]))
+            note = f"📨 Sent the setup steps to {sent_n} address{'' if sent_n == 1 else 'es'}.\n\n"
         context.user_data.pop("adm", None)
         docs = await db.emails.find({"tid": tid}).sort("_id", 1).to_list()
         lines = [f"• {d['_id']}" + (" (unsubscribed)" if d.get("unsub") else "") for d in docs]
         rows = [[_btn(f"🗑 {d['_id']}"[:40], f"a:emd:{tid}:{i}")] for i, d in enumerate(docs)]
         if len(docs) < mailer.MAX_PER_FAMILY:
             rows.append([_btn("➕ Add an address", f"a:ema:{tid}")])
+        if docs:
+            rows.append([_btn("📨 Send the setup steps again", f"a:emr:{tid}")])
         rows.append([_btn("⬅️ Back", f"a:f:{tid}")])
-        await show(f"✉️ {fam['name']} family emails\n\n" + ("\n".join(lines) if lines else "No addresses yet.") +
-                   "\n\nThey get the \"new photos\" note and the 3-day reminder, with a link to unsubscribe.", InlineKeyboardMarkup(rows))
+        await show(note + f"✉️ {fam['name']} family emails\n\n" + ("\n".join(lines) if lines else "No addresses yet.") +
+                   "\n\nA new address gets the setup steps (website, Telegram, VK and the family code). After that they get the \"new photos\" note and the 3-day reminder, each with an unsubscribe link.", InlineKeyboardMarkup(rows))
 
     elif action in ("aw", "awt", "awx", "awr"):  # the "I'm away" auto-note
         d = await db.meta.find_one({"_id": "away"}) or {}
