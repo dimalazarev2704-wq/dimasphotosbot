@@ -17,7 +17,7 @@ except ImportError:  # (only in the offline test sandbox)
 
 log = logging.getLogger("photobot.mail")
 
-API_KEY = os.getenv("BREVO_API_KEY", "").strip()
+API_KEY = os.getenv("BREVO_API_KEY", "").strip().strip("\"' ")  # (quotes or spaces pasted by accident)
 FROM = os.getenv("EMAIL_FROM", "").strip()
 FROM_NAME = (os.getenv("EMAIL_FROM_NAME", "") or os.getenv("OWNER_NAME", "") or "Dima's Photos").strip()[:60]
 BASE = (os.getenv("WEBAPP_URL", "") or os.getenv("RENDER_EXTERNAL_URL", "")).strip().rstrip("/")
