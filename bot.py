@@ -997,15 +997,29 @@ async def invite_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
     fam = await _family_for_topic(msg)
     if not fam:
         return
-    name = " ".join(context.args).strip()[:40]
+    words = list(context.args)
+    raw_mail = next((w for w in words if mailer.clean(w)), "")  # (/invite Anna anna@gmail.com also emails the link)
+    mail_to = mailer.clean(raw_mail)
+    name = " ".join(w for w in words if w != raw_mail).strip()[:40]
     tok = secrets.token_urlsafe(12)
     now = datetime.now(timezone.utc)
     await db.invites.insert_one({"_id": tok, "tid": fam["thread_id"], "name": name, "created": now, "exp": now + timedelta(hours=INVITE_HOURS), "used": None})
     uname = context.bot.username or BOT_USERNAME_FALLBACK
+    vk_link = f"https://vk.me/club{vkbot.VK_GROUP_ID}?ref=inv_{tok}" if vkbot.enabled() else ""
+    mailed = ""
+    if mail_to:
+        if not mailer.enabled():
+            mailed = "\n\n✉️ Email isn't turned on, so I couldn't email it."
+        elif await mailer.invite(mail_to, OWNER_NAME, fam["name"], invite_link(uname, tok), vk_link, INVITE_HOURS):
+            mailed = f"\n\n✉️ I emailed it to {mail_to}."
+        else:
+            mailed = f"\n\n⚠️ I couldn't email {mail_to}. Check the address and the Brevo setup."
+    elif mailer.enabled():
+        mailed = "\n\n💡 To email it too, add the address: /invite Anna anna@gmail.com"
     await msg.reply_text(
         f"🔗 One-person link for the {fam['name']} family" + (f" ({name})" if name else "") + f":\n{invite_link(uname, tok)}\n\n"
-        + (f"VK: https://vk.me/club{vkbot.VK_GROUP_ID}?ref=inv_{tok}\n\n" if vkbot.enabled() else "") +
-        f"Send it to them by text. It works once and stops working after {INVITE_HOURS} hours. Don't post it anywhere public.",
+        + (f"VK: {vk_link}\n\n" if vk_link else "") +
+        f"Send it to them by text. It works once and stops working after {INVITE_HOURS} hours. Don't post it anywhere public." + mailed,
         reply_markup=InlineKeyboardMarkup([[_btn("❌ Cancel this link", f"iv:x:{tok}")]]),
         disable_web_page_preview=True,
     )

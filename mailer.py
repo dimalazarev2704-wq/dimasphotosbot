@@ -75,7 +75,8 @@ async def send(to: str, subject: str, text: str, html: str, unsub_url: str = "")
 def wrap(owner: str, lines: list[str], link: str, button: str, unsub_url: str) -> tuple[str, str]:
     """(plain text, html) for one email."""
     contact = contact_items()
-    text = "\n\n".join(lines) + (f"\n\n{button}: {link}" if link else "") + f"\n\nContact {owner}:\n" + "\n".join(f"{a}: {c}" for a, c, _ in contact) + f"\n\nYou get this because {owner} added your address. Unsubscribe: {unsub_url}\n"
+    why = f"You get this because {owner} added your address." if unsub_url else f"You got this one email because {owner} invited you."
+    text = "\n\n".join(lines) + (f"\n\n{button}: {link}" if link else "") + f"\n\nContact {owner}:\n" + "\n".join(f"{a}: {c}" for a, c, _ in contact) + f"\n\n{why}" + (f" Unsubscribe: {unsub_url}" if unsub_url else "") + "\n"
     def para(l: str) -> str:
         e = _html.escape(l)
         e = re.sub(r"(https?://[^\s<]*[^\s<,.;:!?)])", r'<a href="\1" style="color:#d9500f">\1</a>', e)
@@ -94,8 +95,8 @@ def wrap(owner: str, lines: list[str], link: str, button: str, unsub_url: str) -
             f'border-radius:10px;padding:26px;color:#223f4c;font-size:16px;line-height:1.5">{paras}{btn}'
             f'<div style="margin:26px 0 0;padding-top:16px;border-top:1px solid #d8d2c6;font-size:14px"><p style="margin:0 0 6px;font-weight:600">Contact {o}</p>{rows}</div>'
             f'{banner}'
-            f'<p style="margin:22px 0 0;font-size:12px;color:#6b7c82">You get this because {o} added your address. '
-            f'<a href="{_html.escape(unsub_url)}" style="color:#6b7c82">Unsubscribe</a></p></div></div>')
+            f'<p style="margin:22px 0 0;font-size:12px;color:#6b7c82">{_html.escape(why)} '
+            + (f'<a href="{_html.escape(unsub_url)}" style="color:#6b7c82">Unsubscribe</a>' if unsub_url else "") + '</p></div></div>')
     return text, html
 
 
@@ -184,6 +185,20 @@ async def welcome(doc: dict, owner: str, fam_name: str, link: str, code: str = "
     lines.append("Your photos stay private. Please don't share the code or the link with anyone outside your family.")
     text, html = wrap(owner, lines, link or f"{BASE}/web", "Open my photos", unsub_link(doc))
     return await send(doc["_id"], f"{owner} set up your family's photos", text, html, unsub_link(doc))
+
+
+async def invite(to: str, owner: str, fam_name: str, tg_link: str, vk_link: str, hours: int) -> bool:
+    """A one-person invite by email (sent once, at the photographer's request; the address is not put on any list)."""
+    a = clean(to)
+    if not a:
+        return False
+    lines = [f"Hello! {owner} invited you to see the {fam_name} family's photos. Pick whichever way is easiest for you:",
+             f"1) In Telegram: open {tg_link} and press Start."]
+    if vk_link:
+        lines.append(f"2) In VK: open {vk_link} and press Start.")
+    lines.append(f"This invite is just for you. It works once and stops working after {hours} hours. Please don't share it.")
+    text, html = wrap(owner, lines, tg_link, "Open in Telegram", "")
+    return await send(a, f"{owner} invited you to see your photos", text, html)
 
 
 async def notify(db, tids: list, owner: str, kind: str = "new") -> int:
