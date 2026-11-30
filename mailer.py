@@ -57,7 +57,7 @@ def wrap(owner: str, lines: list[str], link: str, button: str, unsub_url: str) -
     text = "\n\n".join(lines) + (f"\n\n{button}: {link}" if link else "") + f"\n\nYou get this because {owner} added your address. Unsubscribe: {unsub_url}\n"
     def para(l: str) -> str:
         e = _html.escape(l)
-        e = re.sub(r"(https?://[^\s<]+)", r'<a href="\1" style="color:#d9500f">\1</a>', e)
+        e = re.sub(r"(https?://[^\s<]*[^\s<,.;:!?)])", r'<a href="\1" style="color:#d9500f">\1</a>', e)
         return f'<p style="margin:0 0 14px">{e}</p>'
     paras = "".join(para(l) for l in lines)
     btn = (f'<p style="margin:22px 0"><a href="{_html.escape(link)}" style="background:#d9500f;color:#fff;text-decoration:none;'
