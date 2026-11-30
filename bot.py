@@ -997,10 +997,7 @@ INVITE_ASK_MINUTES = 15
 
 async def invite_ask(msg, context, fam, stage: str, name: str = "") -> None:
     """Asks a question the admin answers by replying to it (so nothing else in the topic is mistaken for the answer)."""
-    if stage == "name":
-        text, hint = "👤 Who is this invite for? Reply to this message with their first name.", "First name"
-    else:
-        text, hint = f"✉️ What is {name}'s email address? Reply with it, or reply “skip” to just get the link.", "name@example.com, or skip"
+    text, hint = ("✉️ What is their email address? Reply with it, or reply “skip” to just get the link.", "name@example.com, or skip")
     prompt = await msg.reply_text(text, reply_markup=ForceReply(selective=True, input_field_placeholder=hint))
     asks = context.bot_data.setdefault("inv_ask", {})
     now = time.time()
@@ -1015,21 +1012,21 @@ def update_user_id(msg) -> int:
 
 @admin_only
 async def invite_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """/invite, inside a family's topic: asks for the person's first name (and email), then makes a one-person link that logs them straight in.
-    Quick way: /invite Anna anna@gmail.com"""
+    """/invite, inside a family's topic: asks for their email (or skip), then makes a one-person link that logs them straight in.
+    The name doesn't matter (their own Telegram or VK name is used). Quick way: /invite anna@gmail.com"""
     msg = update.effective_message
     fam = await _family_for_topic(msg)
     if not fam:
         return
     words = list(context.args)
     if not words:
-        await invite_ask(msg, context, fam, "name")
+        if mailer.enabled():
+            await invite_ask(msg, context, fam, "email")
+        else:
+            await make_invite(msg, context, fam, "", "")
         return
-    raw_mail = next((w for w in words if mailer.clean(w)), "")  # (/invite Anna anna@gmail.com also emails the link)
+    raw_mail = next((w for w in words if mailer.clean(w)), "")  # (/invite Anna anna@gmail.com also emails the link; a name is optional)
     name = " ".join(w for w in words if w != raw_mail).strip()[:40]
-    if not name:  # (only an address was typed: still ask for the name)
-        await invite_ask(msg, context, fam, "name")
-        return
     await make_invite(msg, context, fam, name, mailer.clean(raw_mail))
 
 
@@ -1052,16 +1049,6 @@ async def on_invite_reply(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     if not fam:
         asks.pop(key, None)
         await msg.reply_text("That family isn't here any more.")
-        raise ApplicationHandlerStop
-    if ask["stage"] == "name":
-        if not text or mailer.clean(text) or len(text) > 40:
-            await msg.reply_text("Please reply with just their first name (under 40 letters).")
-            raise ApplicationHandlerStop
-        asks.pop(key, None)
-        if mailer.enabled():
-            await invite_ask(msg, context, fam, "email", text)
-        else:
-            await make_invite(msg, context, fam, text, "")
         raise ApplicationHandlerStop
     if text.lower() in ("skip", "no", "-", "none", "пропустить"):
         mail_to = ""
