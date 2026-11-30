@@ -34,6 +34,7 @@ async def main():
     t = mails[0]["text"]
     check("setup email: website, Telegram, VK, code, unsubscribe", ok and "w/WEBTOKEN12345" in t and "1) On the website" in t and "2) In Telegram: open https://t.me/bot" in t and "3) In VK: open https://vk.me/club777" in t and t.count("123456") == 2 and "/unsub/" in t, t)
     check("links are clickable in the html, without the comma after them", 'href="https://t.me/bot"' in mails[0]["html"] and 'href="https://vk.me/club777"' in mails[0]["html"] and "club777,\"" not in mails[0]["html"] and "Open my photos" in mails[0]["html"])
+    check("contact block at the bottom (text and html)", "Contact Dima:" in t and "Email: me@x.com" in t and "Telegram: t.me/dimaspicsbot" in t and "Website: photos.photosfromdima.workers.dev" in t and 'href="mailto:me@x.com"' in mails[0]["html"] and t.index("Contact Dima") < t.index("Unsubscribe"), t)
     mails.clear(); await mailer.welcome(r, "Dima", "Smith", "", "123456", "", ""); check("no VK/Telegram: only the website step", "2)" not in mails[0]["text"] and "/web" in mails[0]["text"])
     # notify
     mails.clear(); n = await mailer.notify(d, [5], "Dima", "new")

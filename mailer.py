@@ -22,6 +22,24 @@ FROM = os.getenv("EMAIL_FROM", "").strip()
 FROM_NAME = (os.getenv("EMAIL_FROM_NAME", "") or os.getenv("OWNER_NAME", "") or "Dima's Photos").strip()[:60]
 BASE = (os.getenv("WEBAPP_URL", "") or os.getenv("RENDER_EXTERNAL_URL", "")).strip().rstrip("/")
 API = "https://api.brevo.com/v3/smtp/email"
+# the contact block at the bottom of every email
+SITE_URL = os.getenv("SITE_URL", "https://photos.photosfromdima.workers.dev").strip().rstrip("/")
+TG_URL = "https://t.me/" + (os.getenv("BOT_USERNAME", "dimaspicsbot").strip().lstrip("@") or "dimaspicsbot")
+VK_URL = os.getenv("VK_PUBLIC_URL", "https://vk.ru/dimasphotos").strip() if (os.getenv("VK_TOKEN") and os.getenv("VK_GROUP_ID")) else ""
+CONTACT_EMAIL = (os.getenv("CONTACT_EMAIL", "") or FROM).strip()
+
+
+def contact_items() -> list[tuple[str, str, str]]:
+    """(label, shown text, link) for each way to reach the photographer."""
+    items = []
+    if CONTACT_EMAIL:
+        items.append(("Email", CONTACT_EMAIL, f"mailto:{CONTACT_EMAIL}"))
+    items.append(("Telegram", TG_URL.replace("https://", ""), TG_URL))
+    if VK_URL:
+        items.append(("VK", VK_URL.replace("https://", ""), VK_URL))
+    if SITE_URL:
+        items.append(("Website", SITE_URL.replace("https://", ""), SITE_URL))
+    return items
 MAX_PER_FAMILY = 6
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,24}$")
 
@@ -54,7 +72,8 @@ async def send(to: str, subject: str, text: str, html: str, unsub_url: str = "")
 
 def wrap(owner: str, lines: list[str], link: str, button: str, unsub_url: str) -> tuple[str, str]:
     """(plain text, html) for one email."""
-    text = "\n\n".join(lines) + (f"\n\n{button}: {link}" if link else "") + f"\n\nYou get this because {owner} added your address. Unsubscribe: {unsub_url}\n"
+    contact = contact_items()
+    text = "\n\n".join(lines) + (f"\n\n{button}: {link}" if link else "") + f"\n\nContact {owner}:\n" + "\n".join(f"{a}: {c}" for a, c, _ in contact) + f"\n\nYou get this because {owner} added your address. Unsubscribe: {unsub_url}\n"
     def para(l: str) -> str:
         e = _html.escape(l)
         e = re.sub(r"(https?://[^\s<]*[^\s<,.;:!?)])", r'<a href="\1" style="color:#d9500f">\1</a>', e)
@@ -64,6 +83,8 @@ def wrap(owner: str, lines: list[str], link: str, button: str, unsub_url: str) -
            f'padding:12px 22px;border-radius:6px;font-weight:600">{_html.escape(button)}</a></p>') if link else ""
     html = ('<div style="font-family:Georgia,serif;background:#223f4c;padding:28px 12px"><div style="max-width:480px;margin:auto;background:#f6f3ee;'
             f'border-radius:10px;padding:26px;color:#223f4c;font-size:16px;line-height:1.5">{paras}{btn}'
+            f'<div style="margin:26px 0 0;padding-top:16px;border-top:1px solid #d8d2c6;font-size:14px"><p style="margin:0 0 6px;font-weight:600">Contact {_html.escape(owner)}</p>'
+            + "".join(f'<p style="margin:0 0 3px">{_html.escape(a)}: <a href="{_html.escape(u)}" style="color:#d9500f">{_html.escape(c)}</a></p>' for a, c, u in contact) + '</div>'
             f'<p style="margin:22px 0 0;font-size:12px;color:#6b7c82">You get this because {_html.escape(owner)} added your address. '
             f'<a href="{_html.escape(unsub_url)}" style="color:#6b7c82">Unsubscribe</a></p></div></div>')
     return text, html
