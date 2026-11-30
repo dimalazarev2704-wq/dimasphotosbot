@@ -479,6 +479,8 @@ The photos stay in Telegram (that is where you upload). The VK bot shows the sam
 
 **Invite by email:** `/invite` asks for the first name and the email (each can be skipped); the quick way `/invite Anna anna@gmail.com` makes the one-person link and also emails it (Telegram and VK versions) to that address. It's a single email: the address isn't added to any list.
 
+**Emails to you:** when email is on, you also get an email (to `OWNER_EMAIL`, or the `EMAIL_FROM` address if that's empty) when someone joins a family in Telegram or VK, and when photos are waiting for you to check (suggested by a family, or sent by a trusted photographer). The Telegram messages you already get stay as they are.
+
 **Away mode:** `/admin` → 🌙 Away mode turns on a short note (you can write your own) that people see right after they message you, in Telegram, the app and VK. Your replies still go out as normal.
 
 **Reminders and activity:** if nobody in a family (Telegram *or* VK) opens new photos within 3 days, each person gets one gentle reminder. A family's page in `/admin` shows when they last opened the photos, whether they saw the newest ones, their favorites, and how many full-quality photos they saved.

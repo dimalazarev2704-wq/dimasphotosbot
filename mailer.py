@@ -220,6 +220,12 @@ async def notify(db, tids: list, owner: str, kind: str = "new") -> int:
     return n
 
 
+async def send_plain(to: str, subject: str, text: str) -> bool:
+    """A short plain note (used for the photographer's own alerts)."""
+    html = "<div style=\"font-family:Georgia,serif;font-size:16px;color:#223f4c;line-height:1.5\">" + "".join(f"<p>{_html.escape(l)}</p>" for l in text.split("\n") if l.strip()) + "</div>"
+    return await send(to, subject, text, html)
+
+
 def page(title: str, body: str, undo: str = "") -> bytes:
     link = f'<p><a href="{_html.escape(undo)}" style="color:#f5b54e">Undo</a></p>' if undo else ""
     return (f'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{_html.escape(title)}</title>'

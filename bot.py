@@ -1151,6 +1151,7 @@ async def claim_invite(update: Update, context: ContextTypes.DEFAULT_TYPE, tok: 
     )
     context.user_data.pop("link", None)
     log.info("Linked %s (%s) to family %s with an invite link", first, user.id, fam["name"])
+    owner_email(f"👋 {first} joined the {fam['name']} family", f"{first} joined the {fam['name']} family in Telegram with a one-person invite link.\n\nNot them? In the family's topic send /unlink.")
     await msg.reply_text(f"You're in, {first}! 🎉 Here are the {fam['name']} family's photos.", reply_markup=await family_menu(fam["thread_id"]))
     await ensure_keyboard(context.bot, msg.chat_id, user.id)
     if OWNER_ID:
@@ -1351,6 +1352,7 @@ async def helper_api(bot, uid: int, user: dict, action: str, req: dict) -> tuple
         upsert=True,
     )
     log.info("Linked %s (%s) to family %s with the photographer's code", first, uid, fam["name"])
+    owner_email(f"👋 {first} joined the {fam['name']} family", f"{first} joined the {fam['name']} family in the app with the family code.\n\nNot them? In the family's topic send /unlink.")
     try:  # the same welcome they would get after typing the code
         await bot.send_message(uid, f"You're in, {first}! 🎉 Here are the {fam['name']} family's photos.", reply_markup=await family_menu(fam["thread_id"]))
         await ensure_keyboard(bot, uid, uid)
@@ -1456,6 +1458,7 @@ async def handle_link_step(update: Update, context: ContextTypes.DEFAULT_TYPE, l
         )
         context.user_data.pop("link", None)
         log.info("Linked %s (%s) to family %s", link["first"], user.id, fam["name"])
+        owner_email(f"👋 {link['first']} joined the {fam['name']} family", f"{link['first']} joined the {fam['name']} family in Telegram with the family code.\n\nNot them? In the family's topic send /unlink.")
         await msg.reply_text(
             f"You're in, {link['first']}! 🎉 Here are the {fam['name']} family's photos.",
             reply_markup=await family_menu(fam["thread_id"]),
@@ -2837,6 +2840,7 @@ async def submit_suggestion(context: ContextTypes.DEFAULT_TYPE, user, user_doc, 
             )
         except TelegramError:
             pass  # the owner may not have opened the bot yet; the topic still has the buttons
+        owner_email(f"💡 {len(sug['items'])} photo(s) suggested: {name} ({fam['name']} family)", f"{name} ({fam['name']} family) suggested {len(sug['items'])} file(s). Open the “{fam['name']} suggestions” topic in the group to approve or reject.")
     return None
 
 
@@ -3072,6 +3076,7 @@ async def submit_to_line(bot, user, fam: dict, name: str, sid: str, sug: dict, l
             await bot.send_message(OWNER_ID, f"📤 {name} ({fam['name']} family) sent {len(doc['items'])} file(s) to the {LINE_TITLES[lane]} topic in the group.")
         except TelegramError:
             pass
+        owner_email(f"📤 {len(doc['items'])} photo(s) waiting: {name} ({fam['name']} family)", f"{name} ({fam['name']} family) sent {len(doc['items'])} file(s) to the {LINE_TITLES[lane]} topic in the group. They're waiting for you to look at them.")
     return None
 
 
@@ -6329,6 +6334,25 @@ def setup_email_args(fam: dict) -> dict:
         uname = BOT_USERNAME_FALLBACK
     return {"link": web_link_url(fam), "code": str(fam.get("code") or ""), "tg_url": f"https://t.me/{uname}",
             "vk_url": os.environ.get("VK_PUBLIC_URL", "https://vk.ru/dimasphotos") if vkbot.enabled() else ""}
+
+
+OWNER_EMAIL = (os.getenv("OWNER_EMAIL", "") or os.getenv("EMAIL_FROM", "")).strip()  # (where your own alerts go; defaults to the sender address)
+_mail_tasks: set = set()
+
+
+def owner_email(subject: str, text: str) -> None:
+    """An email to the photographer (someone joined, photos are waiting). Runs in the background and never raises."""
+    if not (OWNER_EMAIL and mailer.enabled()):
+        return
+
+    async def go():
+        try:
+            await mailer.send_plain(OWNER_EMAIL, subject[:150], text)
+        except Exception:
+            log.exception("Couldn't email the photographer")
+    t = asyncio.create_task(go())
+    _mail_tasks.add(t)
+    t.add_done_callback(_mail_tasks.discard)
 
 
 async def vk_review_notify(doc: dict) -> None:

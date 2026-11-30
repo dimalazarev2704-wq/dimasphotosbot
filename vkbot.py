@@ -426,7 +426,9 @@ async def wall_post(text: str) -> int:
 
 # ---------- people: linking ----------
 
-async def notify_owner(text: str) -> None:
+async def notify_owner(text: str, email_subject: str = "") -> None:
+    if email_subject:
+        B.owner_email(email_subject, text)  # (joins are emailed to the photographer too)
     try:
         if B.OWNER_ID:
             await B.tg_bot().send_message(B.OWNER_ID, text)
@@ -471,7 +473,7 @@ async def claim_invite(peer: int, tok: str) -> bool:
     first = doc.get("name") or await vk_first_name(peer)
     user = await link_user(peer, fam, first)
     await send(peer, f"Вы в семье, {first}! 🎉 Вот фотографии семьи {fam['name']}.", await main_keyboard(fam["thread_id"]))
-    await notify_owner(f"✅ {first} (VK) joined the {fam['name']} family with the link.")
+    await notify_owner(f"✅ {first} (VK) joined the {fam['name']} family with the link.", f"👋 {first} joined the {fam['name']} family (VK)")
     return True
 
 
@@ -501,7 +503,7 @@ async def link_step(peer: int, text: str, state: dict | None) -> None:
     first = await vk_first_name(peer)
     await link_user(peer, fam, first)
     await send(peer, f"Вы в семье, {first}! 🎉 Вот фотографии семьи {fam['name']}.", await main_keyboard(fam["thread_id"]))
-    await notify_owner(f"✅ {first} (VK id {peer}) joined the {fam['name']} family with the code. Not them? Use /unlink {peer} in that family's topic.")
+    await notify_owner(f"✅ {first} (VK id {peer}) joined the {fam['name']} family with the code. Not them? Use /unlink {peer} in that family's topic.", f"👋 {first} joined the {fam['name']} family (VK)")
 
 
 MENU_WORDS = {"меню", "начать", "start", "menu", "/start", "привет", "hi"}
