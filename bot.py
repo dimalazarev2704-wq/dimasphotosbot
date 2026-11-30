@@ -6242,7 +6242,7 @@ def setup_email_args(fam: dict) -> dict:
     except Exception:
         uname = BOT_USERNAME_FALLBACK
     return {"link": web_link_url(fam), "code": str(fam.get("code") or ""), "tg_url": f"https://t.me/{uname}",
-            "vk_url": f"https://vk.me/club{vkbot.VK_GROUP_ID}" if vkbot.enabled() else ""}
+            "vk_url": os.environ.get("VK_PUBLIC_URL", "https://vk.ru/dimasphotos") if vkbot.enabled() else ""}
 
 
 async def vk_review_notify(doc: dict) -> None:
