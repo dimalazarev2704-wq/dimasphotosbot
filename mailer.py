@@ -187,12 +187,12 @@ async def welcome(doc: dict, owner: str, fam_name: str, link: str, code: str = "
     return await send(doc["_id"], f"{owner} set up your family's photos", text, html, unsub_link(doc))
 
 
-async def invite(to: str, owner: str, fam_name: str, tg_link: str, vk_link: str, hours: int) -> bool:
+async def invite(to: str, owner: str, fam_name: str, tg_link: str, vk_link: str, hours: int, name: str = "") -> bool:
     """A one-person invite by email (sent once, at the photographer's request; the address is not put on any list)."""
     a = clean(to)
     if not a:
         return False
-    lines = [f"Hello! {owner} invited you to see the {fam_name} family's photos. Pick whichever way is easiest for you:",
+    lines = [f"Hello{' ' + name if name else ''}! {owner} invited you to see the {fam_name} family's photos. Pick whichever way is easiest for you:",
              f"1) In Telegram: open {tg_link} and press Start."]
     if vk_link:
         lines.append(f"2) In VK: open {vk_link} and press Start.")

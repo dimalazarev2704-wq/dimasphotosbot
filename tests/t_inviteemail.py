@@ -49,7 +49,7 @@ async def main():
     mailer.API_KEY = ""; await bot.invite_cmd(Upd(), Ctx(["Di", "d@x.com"]))
     check("email off says so", "Email isn't turned on" in out[-1] and not mails, out[-1])
     check("not-an-address word stays in the name", d.invites.d[-1]["name"] == "Di")
-    # --- the bot asks for the email only (the name doesn't matter)
+    # --- the bot asks: name first (so it can greet them), then the email
     mailer.API_KEY = "k"; mails.clear(); n0 = len(d.invites.d)
     from fake import ApplicationHandlerStop
     async def answer(text, to, uid=1):
@@ -57,18 +57,23 @@ async def main():
         except ApplicationHandlerStop: return True
         return False
     await bot.invite_cmd(Upd(), Ctx([]))
-    check("plain /invite asks for the email, not a name", "email address" in out[-1] and "first name" not in out[-1] and len(d.invites.d) == n0, out[-1])
+    check("plain /invite asks for the first name", "first name" in out[-1] and "greet" in out[-1] and len(d.invites.d) == n0, out[-1])
     p1 = nxt[0]
-    check("someone else's reply isn't taken as the answer", not await answer("a@b.com", p1, uid=2) and len(d.invites.d) == n0)
+    check("someone else's reply isn't taken as the answer", not await answer("Eve", p1, uid=2) and len(d.invites.d) == n0)
     check("a normal reply to something else is left alone", not await answer("hello", 5))
-    check("bad email asks again", await answer("not an email", p1) and "doesn't look like" in out[-1] and len(d.invites.d) == n0)
-    check("email answered: link made and emailed", await answer("Gran@Mail.com", p1) and d.invites.d[-1]["name"] == "" and mails and mails[-1]["to"] == "gran@mail.com" and "emailed it to gran@mail.com" in out[-1], (out[-1], mails))
-    check("the question can't be answered twice", not await answer("again@x.com", p1))
-    mails.clear(); await bot.invite_cmd(Upd(), Ctx([])); await answer("skip", nxt[0])
-    check("skip: just the link", not mails and "One-person link" in out[-1], out[-1])
-    mailer.API_KEY = ""; n1 = len(d.invites.d); await bot.invite_cmd(Upd(), Ctx([]))
-    check("email off: no question, link at once", len(d.invites.d) == n1 + 1 and "One-person link" in out[-1], out[-1])
-    mailer.API_KEY = "k"; mails.clear(); await bot.invite_cmd(Upd(), Ctx(["only@x.com"]))
-    check("just an address typed: emailed, no name needed", mails and mails[-1]["to"] == "only@x.com" and "One-person link" in out[-1], out[-1])
+    check("an email instead of a name is refused", await answer("a@b.com", p1) and "first name" in out[-1] and len(d.invites.d) == n0)
+    check("name answered: now asks for the email", await answer("Grandma", p1) and "email address" in out[-1] and len(d.invites.d) == n0, out[-1])
+    p2 = nxt[0]
+    check("bad email asks again", await answer("not an email", p2) and "doesn't look like" in out[-1] and len(d.invites.d) == n0)
+    check("email answered: link made with the name, and emailed by name", await answer("Gran@Mail.com", p2) and d.invites.d[-1]["name"] == "Grandma" and mails and mails[-1]["to"] == "gran@mail.com" and mails[-1]["text"].startswith("Hello Grandma!") and "(Grandma)" in out[-1], (out[-1], mails))
+    check("the question can't be answered twice", not await answer("again@x.com", p2))
+    mails.clear(); await bot.invite_cmd(Upd(), Ctx([])); await answer("skip", nxt[0]); await answer("skip", nxt[0])
+    check("skip both: nameless link, no email", d.invites.d[-1]["name"] == "" and not mails and "One-person link" in out[-1], out[-1])
+    mails.clear(); await bot.invite_cmd(Upd(), Ctx(["only@x.com"]))
+    check("only an address typed: still asks the name", "first name" in out[-1] and not mails)
+    await answer("Pat", nxt[0])
+    check("then makes the link and emails it, no second question", d.invites.d[-1]["name"] == "Pat" and mails and mails[-1]["to"] == "only@x.com" and mails[-1]["text"].startswith("Hello Pat!"), (out[-1], mails))
+    mailer.API_KEY = ""; n1 = len(d.invites.d); await bot.invite_cmd(Upd(), Ctx([])); await answer("Aunt", nxt[0])
+    check("email off: name, then the link at once", len(d.invites.d) == n1 + 1 and d.invites.d[-1]["name"] == "Aunt" and "One-person link" in out[-1], out[-1])
 asyncio.run(main())
 bad = [n for n, ok in results if not ok]; print(f"{len(results)-len(bad)}/{len(results)} passed"); sys.exit(1 if bad else 0)

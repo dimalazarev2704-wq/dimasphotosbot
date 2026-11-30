@@ -182,7 +182,7 @@ All of these only work for admins of the group (and for the owner).
 | `/code` | in a topic | shows the family's code again |
 | `/members` | in a topic | lists people linked to that family |
 | `/unlink FirstName` | in a topic | unlinks a person (use `/unlink <id>` if two share a first name) |
-| `/invite` or `/invite Mom` | in a family's topic | `/invite` asks for their email address (reply with it, or reply "skip"; with email off it just makes the link). The name doesn't matter. `/invite mom@gmail.com` skips the question. It makes a one-person link (`t.me/dimaspicsbot?start=...`): they tap it and are logged into that family, no code. Works once, for 24 hours; a ❌ button cancels it. You get a note when it's used |
+| `/invite` or `/invite Mom` | in a family's topic | `/invite` asks for their first name (so the bot can greet them by it; reply "skip" to use their own name), then their email address (reply "skip" for just the link; with email off it goes straight to the link). `/invite Anna anna@gmail.com` skips the questions. It makes a one-person link (`t.me/dimaspicsbot?start=...`): they tap it and are logged into that family, no code. Works once, for 24 hours; a ❌ button cancels it. You get a note when it's used |
 | `/changefamily` (or `/change family`) | in the person's own chat with the bot | for clients: joined the wrong family in the last 10 minutes? The bot deletes the message, unlinks them and asks the name questions again (you get a note) |
 | `/changefamily` (or `/change family`) | in the wrong family's topic | moves someone who joined that family in the last 10 minutes to another family; the bot deletes your command message and asks which family |
 | `/remove` | reply to a photo | asks "Are you sure?", then deletes that exact photo from the group and the list |
@@ -477,7 +477,7 @@ The photos stay in Telegram (that is where you upload). The VK bot shows the sam
 
 **Families adding their own email:** in the app, family members tap **✉️ Email updates** (on the home screen in Telegram, in Settings on the website), type an address and get a confirmation email. Nothing is sent to that address until its owner taps the button in that email, so nobody can sign up someone else. They see the family's addresses masked (like `m***@gmail.com`) and can remove only the ones they added. Up to 6 per family; unconfirmed ones disappear after 3 days. You still see and manage all of them in `/admin` → the family → ✉️ Email.
 
-**Invite by email:** `/invite` asks for the email (or skip); the quick way `/invite anna@gmail.com` makes the one-person link and also emails it (Telegram and VK versions) to that address. It's a single email: the address isn't added to any list.
+**Invite by email:** `/invite` asks for the first name and the email (each can be skipped); the quick way `/invite Anna anna@gmail.com` makes the one-person link and also emails it (Telegram and VK versions) to that address. It's a single email: the address isn't added to any list.
 
 **Away mode:** `/admin` → 🌙 Away mode turns on a short note (you can write your own) that people see right after they message you, in Telegram, the app and VK. Your replies still go out as normal.
 
