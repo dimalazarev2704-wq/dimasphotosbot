@@ -34,7 +34,8 @@ _mod("telegram", InlineKeyboardButton=Btn, InlineKeyboardMarkup=Markup)
 _mod("telegram.error", TelegramError=TelegramError, TimedOut=TimedOut, NetworkError=NetworkError, BadRequest=BadRequest, Forbidden=Forbidden, RetryAfter=RetryAfter, ChatMigrated=ChatMigrated)
 _mod("telegram.constants"); _mod("telegram.request"); _mod("telegram.helpers")
 class _Ctx: DEFAULT_TYPE=object
-_mod("telegram.ext", ContextTypes=_Ctx)
+class ApplicationHandlerStop(Exception): pass
+_mod("telegram.ext", ContextTypes=_Ctx, ApplicationHandlerStop=ApplicationHandlerStop)
 
 # ---- tiny in-memory Mongo ----
 def _get(d,k):

@@ -19,7 +19,7 @@ Group commands (group admins only, nobody gets "marked" as an admin by the bot):
     /connect, /unlink    (private, owner only) browse a family like its clients; leave again
     /unlink FirstName    inside a topic: unlinks a person (or /unlink <telegram id>)
     /changefamily        inside a topic: moves someone linked in the last 10 minutes to another family
-    /invite [FirstName]  inside a topic: a one-person link that logs someone straight into that family
+    /invite  inside a topic: asks for the first name (and email), then makes a one-person link that logs someone straight into that family
     /remove              reply to a photo: asks "are you sure", then deletes that exact photo
     /families            lists every family with its code and photo count
 
@@ -63,6 +63,7 @@ from dotenv import load_dotenv
 from pymongo import AsyncMongoClient
 from telegram import (
     BotCommand,
+    ForceReply,
     BotCommandScopeChat,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
@@ -83,6 +84,7 @@ from telegram.ext import (
     Application,
     ApplicationBuilder,
     CallbackQueryHandler,
+    ApplicationHandlerStop,
     CommandHandler,
     ContextTypes,
     MessageHandler,
@@ -990,17 +992,90 @@ def invite_link(bot_username: str, tok: str) -> str:
     return f"https://t.me/{bot_username}?start=inv_{tok}"
 
 
+INVITE_ASK_MINUTES = 15
+
+
+async def invite_ask(msg, context, fam, stage: str, name: str = "") -> None:
+    """Asks a question the admin answers by replying to it (so nothing else in the topic is mistaken for the answer)."""
+    if stage == "name":
+        text, hint = "👤 Who is this invite for? Reply to this message with their first name.", "First name"
+    else:
+        text, hint = f"✉️ What is {name}'s email address? Reply with it, or reply “skip” to just get the link.", "name@example.com, or skip"
+    prompt = await msg.reply_text(text, reply_markup=ForceReply(selective=True, input_field_placeholder=hint))
+    asks = context.bot_data.setdefault("inv_ask", {})
+    now = time.time()
+    for k in [k for k, v in asks.items() if now - v["at"] > INVITE_ASK_MINUTES * 60]:
+        asks.pop(k, None)
+    asks[(msg.chat_id, prompt.message_id)] = {"tid": fam["thread_id"], "by": update_user_id(msg), "stage": stage, "name": name, "at": now}
+
+
+def update_user_id(msg) -> int:
+    return msg.from_user.id if msg.from_user else 0
+
+
 @admin_only
 async def invite_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """/invite [FirstName], inside a family's topic: makes a one-person link that logs them straight in."""
+    """/invite, inside a family's topic: asks for the person's first name (and email), then makes a one-person link that logs them straight in.
+    Quick way: /invite Anna anna@gmail.com"""
     msg = update.effective_message
     fam = await _family_for_topic(msg)
     if not fam:
         return
     words = list(context.args)
+    if not words:
+        await invite_ask(msg, context, fam, "name")
+        return
     raw_mail = next((w for w in words if mailer.clean(w)), "")  # (/invite Anna anna@gmail.com also emails the link)
-    mail_to = mailer.clean(raw_mail)
     name = " ".join(w for w in words if w != raw_mail).strip()[:40]
+    if not name:  # (only an address was typed: still ask for the name)
+        await invite_ask(msg, context, fam, "name")
+        return
+    await make_invite(msg, context, fam, name, mailer.clean(raw_mail))
+
+
+async def on_invite_reply(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """The admin's answer to "who is this invite for?" and "their email?"."""
+    msg = update.effective_message
+    if not msg or not msg.reply_to_message or not msg.text:
+        return
+    asks = context.bot_data.get("inv_ask") or {}
+    key = (msg.chat_id, msg.reply_to_message.message_id)
+    ask = asks.get(key)
+    if not ask or ask["by"] != update_user_id(msg):
+        return  # (not an answer to our question: let the other handlers see it)
+    if time.time() - ask["at"] > INVITE_ASK_MINUTES * 60:
+        asks.pop(key, None)
+        await msg.reply_text("That took too long. Send /invite again.")
+        raise ApplicationHandlerStop
+    fam = await db.families.find_one({"thread_id": ask["tid"]})
+    text = " ".join(msg.text.split())
+    if not fam:
+        asks.pop(key, None)
+        await msg.reply_text("That family isn't here any more.")
+        raise ApplicationHandlerStop
+    if ask["stage"] == "name":
+        if not text or mailer.clean(text) or len(text) > 40:
+            await msg.reply_text("Please reply with just their first name (under 40 letters).")
+            raise ApplicationHandlerStop
+        asks.pop(key, None)
+        if mailer.enabled():
+            await invite_ask(msg, context, fam, "email", text)
+        else:
+            await make_invite(msg, context, fam, text, "")
+        raise ApplicationHandlerStop
+    if text.lower() in ("skip", "no", "-", "none", "пропустить"):
+        mail_to = ""
+    else:
+        mail_to = mailer.clean(text)
+        if not mail_to:
+            await msg.reply_text("That doesn't look like an email address. Reply with it again, or reply “skip”.")
+            raise ApplicationHandlerStop
+    asks.pop(key, None)
+    await make_invite(msg, context, fam, ask["name"], mail_to)
+    raise ApplicationHandlerStop
+
+
+async def make_invite(msg, context, fam, name: str, mail_to: str) -> None:
     tok = secrets.token_urlsafe(12)
     now = datetime.now(timezone.utc)
     await db.invites.insert_one({"_id": tok, "tid": fam["thread_id"], "name": name, "created": now, "exp": now + timedelta(hours=INVITE_HOURS), "used": None})
@@ -1014,8 +1089,6 @@ async def invite_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
             mailed = f"\n\n✉️ I emailed it to {mail_to}."
         else:
             mailed = f"\n\n⚠️ I couldn't email {mail_to}. Check the address and the Brevo setup."
-    elif mailer.enabled():
-        mailed = "\n\n💡 To email it too, add the address: /invite Anna anna@gmail.com"
     await msg.reply_text(
         f"🔗 One-person link for the {fam['name']} family" + (f" ({name})" if name else "") + f":\n{invite_link(uname, tok)}\n\n"
         + (f"VK: {vk_link}\n\n" if vk_link else "") +
@@ -8330,6 +8403,7 @@ def main() -> None:
         app.add_handler(CommandHandler("members", members, filters=grp))
         app.add_handler(CommandHandler("unlink", unlink, filters=grp))
         app.add_handler(CommandHandler("invite", invite_cmd, filters=grp))
+        app.add_handler(MessageHandler(grp & filters.UpdateType.MESSAGE & filters.TEXT & ~filters.COMMAND & filters.REPLY, on_invite_reply), group=-1)
         app.add_handler(CallbackQueryHandler(on_invite_button, pattern=r"^iv:x:[\w-]{8,40}$"))
         app.add_handler(CommandHandler(["changefamily", "change"], change_family_cmd, filters=grp))
         app.add_handler(CallbackQueryHandler(on_change_family_button, pattern=r"^cf:(w:-?\d+|t:-?\d+:-?\d+|x)$"))

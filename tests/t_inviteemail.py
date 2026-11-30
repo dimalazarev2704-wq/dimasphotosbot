@@ -19,14 +19,22 @@ async def main():
     d = fake.DB(); bot.db = d; b = FB(); bot.OWNER_ID = 1
     d.families.d += [{"_id": "a", "thread_id": 5, "name": "Smith"}]
     out = []
+    nxt = [100]
+    class P:
+        def __init__(s, i): s.message_id = i
     class M:
         chat_id = -100; message_thread_id = 5; is_topic_message = True; sender_chat = None
-        async def reply_text(s, t, **k): out.append(t)
+        def __init__(s, text="", reply_to=None, uid=1):
+            s.text = text; s.reply_to_message = P(reply_to) if reply_to else None; s.from_user = type("U", (), {"id": uid})()
+        async def reply_text(s, t, **k):
+            out.append(t); nxt[0] += 1; return P(nxt[0])
     class U: id = 1; first_name = "Dima"; username = None
-    class Upd: effective_message = M(); effective_user = U()
+    class Upd:
+        def __init__(s, m=None): s.effective_message = m or M(); s.effective_user = U()
+    CTX_DATA = {}
     class Ctx:
         bot = b
-        def __init__(s, args=()): s.args = list(args); s.user_data = {}
+        def __init__(s, args=()): s.args = list(args); s.user_data = {}; s.bot_data = CTX_DATA
     await bot.invite_cmd(Upd(), Ctx(["Anna", "Anna@Gmail.com"]))
     tok = d.invites.d[0]["_id"]
     check("name kept without the address", d.invites.d[0]["name"] == "Anna", d.invites.d)
@@ -37,9 +45,33 @@ async def main():
     ok[0] = False; mails.clear(); await bot.invite_cmd(Upd(), Ctx(["Bob", "bob@x.com"]))
     check("failure is reported", "couldn't email bob@x.com" in out[-1], out[-1]); ok[0] = True
     mails.clear(); await bot.invite_cmd(Upd(), Ctx(["Cy"]))
-    check("no address: no email, but a tip", not mails and "/invite Anna anna@gmail.com" in out[-1], out[-1])
+    check("name only: link without email", not mails and "One-person link" in out[-1] and "emailed" not in out[-1], out[-1])
     mailer.API_KEY = ""; await bot.invite_cmd(Upd(), Ctx(["Di", "d@x.com"]))
     check("email off says so", "Email isn't turned on" in out[-1] and not mails, out[-1])
     check("not-an-address word stays in the name", d.invites.d[-1]["name"] == "Di")
+    # --- the bot asks: name first, then the email
+    mailer.API_KEY = "k"; mails.clear(); n0 = len(d.invites.d)
+    from fake import ApplicationHandlerStop
+    async def answer(text, to, uid=1):
+        try: await bot.on_invite_reply(Upd(M(text, reply_to=to, uid=uid)), Ctx())
+        except ApplicationHandlerStop: return True
+        return False
+    await bot.invite_cmd(Upd(), Ctx([]))
+    check("no name: the bot asks for it first", "Who is this invite for" in out[-1] and len(d.invites.d) == n0, out[-1])
+    p1 = nxt[0]
+    check("someone else's reply isn't taken as the answer", not await answer("Eve", p1, uid=2) and len(d.invites.d) == n0)
+    check("a normal reply to something else is left alone", not await answer("hello", 5))
+    check("an email instead of a name is refused", await answer("a@b.com", p1) and "first name" in out[-1] and len(d.invites.d) == n0)
+    check("name answered: now asks for the email", await answer("Grandma", p1) and "Grandma's email" in out[-1] and len(d.invites.d) == n0, out[-1])
+    p2 = nxt[0]
+    check("bad email asks again", await answer("not an email", p2) and "doesn't look like" in out[-1] and len(d.invites.d) == n0)
+    check("email answered: link made and emailed", await answer("Gran@Mail.com", p2) and d.invites.d[-1]["name"] == "Grandma" and mails and mails[-1]["to"] == "gran@mail.com" and "emailed it to gran@mail.com" in out[-1], (out[-1], mails))
+    check("the question can't be answered twice", not await answer("again@x.com", p2))
+    mails.clear(); await bot.invite_cmd(Upd(), Ctx([])); await answer("Uncle", nxt[0]); await answer("skip", nxt[0])
+    check("skip: just the link", d.invites.d[-1]["name"] == "Uncle" and not mails and "One-person link" in out[-1], out[-1])
+    mailer.API_KEY = ""; await bot.invite_cmd(Upd(), Ctx([])); await answer("Aunt", nxt[0])
+    check("email off: no second question, link at once", d.invites.d[-1]["name"] == "Aunt" and "One-person link" in out[-1], out[-1])
+    await bot.invite_cmd(Upd(), Ctx(["only@x.com"]))
+    check("only an address typed: still asks for the name", "Who is this invite for" in out[-1])
 asyncio.run(main())
 bad = [n for n, ok in results if not ok]; print(f"{len(results)-len(bad)}/{len(results)} passed"); sys.exit(1 if bad else 0)

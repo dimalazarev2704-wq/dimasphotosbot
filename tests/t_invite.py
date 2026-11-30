@@ -51,7 +51,7 @@ async def main():
     out.clear(); await bot.claim_invite(Upd(33), Ctx(), "x' $ne")
     check("bad token refused", not any(x["_id"] == 33 for x in d.users.d) and out)
     # already in another family: not consumed
-    await bot.invite_cmd(Upd(1), Ctx([])); tok2 = d.invites.d[-1]["_id"]
+    await bot.make_invite(M(), Ctx(), d.families.d[0], "", ""); tok2 = d.invites.d[-1]["_id"]
     out.clear(); await bot.claim_invite(Upd(30), Ctx(), tok2) # 30 is already in 5 -> same family path
     d.users.d.append({"_id": 40, "thread_id": 6, "first_name": "Lee1"})
     out.clear(); await bot.claim_invite(Upd(40), Ctx(), tok2)
