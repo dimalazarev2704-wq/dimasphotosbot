@@ -93,8 +93,8 @@ async def set_unsub(db, token: str, off: bool) -> bool:
 
 async def welcome(doc: dict, owner: str, fam_name: str, link: str) -> bool:
     lines = [f"Hello! {owner} added this address so you can get a note when new photos are ready for the {fam_name} family.",
-             "Your photos stay private. This link opens them:"]
-    text, html = wrap(owner, lines, link, "Open my photos", unsub_link(doc))
+             "Your photos stay private. This link opens them:" if link else "Your photos stay private; you open them with your family's code."]
+    text, html = wrap(owner, lines, link or f"{BASE}/web", "Open my photos", unsub_link(doc))
     return await send(doc["_id"], f"{owner} will email you when new photos are ready", text, html, unsub_link(doc))
 
 
@@ -105,7 +105,7 @@ async def notify(db, tids: list, owner: str, kind: str = "new") -> int:
         fam = await db.families.find_one({"thread_id": tid})
         if not fam:
             continue
-        link = f"{BASE}/w/{fam['web']}" if fam.get("web") else ""
+        link = f"{BASE}/w/{fam['web']}" if fam.get("web") else f"{BASE}/web"  # (no private link made yet: the general page, where the family code works)
         for d in await db.emails.find({"tid": tid, "unsub": False}).to_list():
             if kind == "new":
                 subject, lines = f"New photos from {owner}", [f"{owner} added new photos for the {fam['name']} family. They're ready for you."]

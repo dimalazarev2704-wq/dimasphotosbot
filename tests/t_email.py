@@ -36,6 +36,10 @@ async def main():
     mails.clear(); n = await mailer.notify(d, [5], "Dima", "new")
     check("new-photos note goes to everyone subscribed", n == 2 and {m["to"] for m in mails} == {"mom@example.com", "dad@example.com"} and "New photos from Dima" in mails[0]["subject"])
     check("each mail has its own unsubscribe", len({m["unsub"] for m in mails}) == 2 and all("/unsub/" in m["unsub"] for m in mails))
+    d.families.d.append({"_id": "b", "thread_id": 6, "name": "NoLink"}); r6 = await mailer.add(d, 6, "x@example.com")
+    mails.clear(); await mailer.welcome(r6, "Dima", "NoLink", ""); await mailer.notify(d, [6], "Dima", "new")
+    check("no private link yet: falls back to the general page", all("https://x.dev/web" in m["text"] for m in mails) and len(mails) == 2 and "This link opens" not in mails[0]["text"], mails)
+    d.emails.d[:] = [x for x in d.emails.d if x["tid"] == 5]
     # unsubscribe through the real web handler
     tok = r["token"]
     class Deps:
