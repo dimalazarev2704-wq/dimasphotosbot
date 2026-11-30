@@ -190,6 +190,8 @@ nav button.on{color:#f5b54e}
 .bubble.me{background:#2a6f80}
 .banner{background:var(--btn)}
 input[type=text],input[type=date],input[type=datetime-local],textarea,select{background:rgba(255,255,255,.08);color:var(--text);border-color:var(--line)}
+input[type=email]{width:100%;box-sizing:border-box;padding:12px 14px;margin:0 0 10px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--text);font:inherit;font-size:1em}
+input[type=email]::placeholder{color:var(--hint)}
 </style>
 </head>
 <body>
@@ -571,6 +573,7 @@ async function homeScreen() {
     if (tgHome() && tg.checkHomeScreenStatus) { try { tg.checkHomeScreenStatus(st => { if (st === "added") alertMsg("It's already on your home screen."); else offerHomeScreen(); }); return; } catch (e) {} }
     offerHomeScreen(); } } }));
   if (!IS_ADMIN && !IS_GUEST) nodes.push(h("button", { class: "cta alt", text: "💬 Chat with " + (HOME.owner || "the photographer"), on: { click: () => push(commentScreen) } }),
+    h("button", { class: "cta alt", text: "✉️ Email updates", on: { click: () => push(emailScreen) } }),
     h("button", { class: "cta alt", text: "📝 Send feedback", on: { click: () => push(feedbackScreen) } }),
     h("button", { class: "cta alt", text: "🌐 Language", on: { click: () => push(() => langScreen(false)) } }));
   nodes.push(footer());
@@ -591,10 +594,34 @@ function settingsScreen() {  // (the website's Settings tab)
       h("button", { class: "cta alt", on: { click: () => { size = Math.max(14, size - 2); applySize(); } }, text: "A−  Smaller text" }),
       h("button", { class: "cta alt", on: { click: () => { size = Math.min(30, size + 2); applySize(); } }, text: "A+  Bigger text" })),
     ...mine,
+    h("h2", { text: "Email" }), h("button", { class: "cta alt", text: "✉️ Email updates", on: { click: () => push(emailScreen) } }),
     ...(canAddHome() ? [h("h2", { text: "On this device" }), h("button", { class: "cta alt", text: "📲 Add to home screen", on: { click: offerHomeScreen } })] : []),
     h("h2", { text: "Help" }), h("button", { class: "cta alt", text: "❓ How this works", on: { click: () => push(helpScreen) } }),
     h("div", { class: "hint", style: "margin-top:12px;text-align:center" }, "Contact: ", h("span", { style: "user-select:all;-webkit-user-select:all", text: "photosfromdima@yahoo.com" })),
     h("button", { class: "cta alt", text: "📋 Copy email address", on: { click: () => oneAtATime(async () => { try { await navigator.clipboard.writeText("photosfromdima@yahoo.com"); await alertMsg("Email address copied."); } catch (e) { await alertMsg("Press and hold the address above to copy it."); } }) } }),
+    footer()]);
+}
+async function emailScreen() {  // a family member's own email address for the "new photos" notes
+  loading(); const my = navId;
+  let r;
+  try { r = await api("/api/email", { op: "list" }); } catch (e) { if (my === navId) errorScreen(e, emailScreen); return; }
+  if (my !== navId) return;
+  const box = h("input", { type: "email", maxlength: "120", placeholder: "name@example.com", autocomplete: "email", inputmode: "email" });
+  const rows = r.items.map(it => h("div", { class: "card" },
+    h("b", { "data-ugc": "1", text: it.mail }),
+    h("div", { class: "hint", text: it.off ? "Unsubscribed" : it.ok ? "✅ Confirmed" : "⏳ Waiting for them to confirm by email" }),
+    it.mine ? h("button", { class: "cta alt", text: "🗑 Remove", on: { click: () => oneAtATime(async () => {
+      if (!await confirmAsk("Remove this email address?")) return;
+      try { await api("/api/email", { op: "remove", id: it.id }); } catch (e) { await alertMsg("⚠️ " + e.message); return; }
+      emailScreen(); }) } }) : null));
+  show([backBtn(), h("h1", { text: "✉️ Email updates" }),
+    h("div", { class: "hint", text: "Get an email when new photos are ready. We only send to an address after its owner confirms it, and every email has an unsubscribe link." }),
+    ...(r.on ? [...rows,
+      ...(r.items.length < r.max ? [h("h2", { text: "Add an address" }), box,
+        h("button", { class: "cta", text: "Send a confirmation email", on: { click: () => oneAtATime(async () => {
+          try { const x = await api("/api/email", { op: "add", email: box.value.trim() }); box.value = ""; await alertMsg("✅ " + x.message); } catch (e) { await alertMsg("⚠️ " + e.message); return; }
+          emailScreen(); }) } })] : [h("div", { class: "hint", text: "This family has the most addresses allowed. Remove one to add another." })])]
+      : [h("div", { class: "msg", text: "Email isn't turned on yet." })]),
     footer()]);
 }
 function settingsLogin() {

@@ -3,12 +3,13 @@
 Uses Brevo's free plan (about 300 emails a day) over HTTPS, so there is nothing to install. Needs three settings:
 BREVO_API_KEY, EMAIL_FROM (a sender address verified in Brevo), and WEBAPP_URL (for the unsubscribe link).
 People can unsubscribe with one tap; their address is then never mailed again."""
+import hashlib
 import html as _html
 import logging
 import os
 import re
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 try:
     import httpx
@@ -98,16 +99,24 @@ def wrap(owner: str, lines: list[str], link: str, button: str, unsub_url: str) -
     return text, html
 
 
-async def add(db, tid: int, addr: str, by: str = "owner"):
-    """Saves an address for a family. Returns the doc, or "bad" / "dup" / "full"."""
+async def add(db, tid: int, addr: str, by: str = "owner", pending: bool = False):
+    """Saves an address for a family. Returns the doc, or "bad" / "dup" / "full".
+    pending=True is for family members adding an address themselves: nothing is mailed until the owner of the mailbox confirms."""
     a = clean(addr)
     if not a:
         return "bad"
     if await db.emails.find_one({"_id": a}):
         return "dup"
+    cutoff = datetime.now(timezone.utc) - timedelta(days=3)
+    for d in await db.emails.find({"tid": tid, "ok": False}).to_list():  # (unconfirmed for 3 days: gone, so they don't fill the family's limit)
+        at = d.get("at")
+        if at and at.replace(tzinfo=at.tzinfo or timezone.utc) < cutoff:
+            await db.emails.delete_one({"_id": d["_id"]})
     if await db.emails.count_documents({"tid": tid}) >= MAX_PER_FAMILY:
         return "full"
     doc = {"_id": a, "tid": tid, "token": secrets.token_urlsafe(16), "unsub": False, "by": by, "at": datetime.now(timezone.utc)}
+    if pending:
+        doc["ok"] = False
     await db.emails.insert_one(doc)
     return doc
 
@@ -122,6 +131,46 @@ async def set_unsub(db, token: str, off: bool) -> bool:
         return False
     await db.emails.update_one({"_id": d["_id"]}, {"$set": {"unsub": off}})
     return True
+
+
+def mask(addr: str) -> str:
+    name, _, dom = addr.partition("@")
+    return (name[:1] + "***@" + dom) if name else addr
+
+
+async def public_list(db, tid: int, uid: int) -> list:
+    """What a family member may see: masked addresses, whether each is confirmed, and which ones they added themselves."""
+    out = []
+    for d in await db.emails.find({"tid": tid}).sort("_id", 1).to_list():
+        out.append({"id": hashlib.sha256(d["token"].encode()).hexdigest()[:10], "mail": mask(d["_id"]), "ok": d.get("ok") is not False,
+                    "off": bool(d.get("unsub")), "mine": d.get("by") == f"u:{uid}"})
+    return out
+
+
+async def remove_mine(db, tid: int, uid: int, eid: str) -> bool:
+    for d in await db.emails.find({"tid": tid, "by": f"u:{uid}"}).to_list():
+        if hashlib.sha256(d["token"].encode()).hexdigest()[:10] == eid:
+            await db.emails.delete_one({"_id": d["_id"]})
+            return True
+    return False
+
+
+async def set_confirmed(db, token: str) -> bool:
+    d = await db.emails.find_one({"token": token}) if isinstance(token, str) and 10 <= len(token) <= 60 else None
+    if not d:
+        return False
+    await db.emails.update_one({"_id": d["_id"]}, {"$set": {"ok": True, "unsub": False}})
+    return True
+
+
+async def confirm_request(doc: dict, owner: str, fam_name: str) -> bool:
+    """Asks the mailbox's owner to confirm (so nobody can sign up somebody else's address)."""
+    link = f"{BASE}/confirm/{doc['token']}"
+    lines = [f"Someone in the {fam_name} family asked to get an email when {owner} adds new photos, and gave this address.",
+             "If that was you, please confirm it:"]
+    text, html = wrap(owner, lines, link, "Yes, send me updates", unsub_link(doc))
+    text += "\nIf it wasn't you, just ignore this email. Nothing will be sent to you.\n"
+    return await send(doc["_id"], "Please confirm: photo updates by email", text, html, unsub_link(doc))
 
 
 async def welcome(doc: dict, owner: str, fam_name: str, link: str, code: str = "", tg_url: str = "", vk_url: str = "") -> bool:
@@ -145,7 +194,7 @@ async def notify(db, tids: list, owner: str, kind: str = "new") -> int:
         if not fam:
             continue
         link = f"{BASE}/w/{fam['web']}" if fam.get("web") else f"{BASE}/web"  # (no private link made yet: the general page, where the family code works)
-        for d in await db.emails.find({"tid": tid, "unsub": False}).to_list():
+        for d in await db.emails.find({"tid": tid, "unsub": False, "ok": {"$ne": False}}).to_list():
             if kind == "new":
                 subject, lines = f"New photos from {owner}", [f"{owner} added new photos for the {fam['name']} family. They're ready for you."]
             else:

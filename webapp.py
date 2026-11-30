@@ -248,7 +248,7 @@ class WebApp:
 
     # ---------- web-link visitors ("guests": no Telegram account) ----------
 
-    GUEST_PATHS = {"/api/home", "/api/dates", "/api/places", "/api/photos", "/api/fav", "/api/fav_many", "/api/seen", "/api/a2hs", "/api/web_pin", "/api/passkey_begin", "/api/passkey_finish", "/api/web_logout", "/api/web_signout_ask"}
+    GUEST_PATHS = {"/api/home", "/api/dates", "/api/places", "/api/photos", "/api/fav", "/api/fav_many", "/api/email", "/api/seen", "/api/a2hs", "/api/web_pin", "/api/passkey_begin", "/api/passkey_finish", "/api/web_logout", "/api/web_signout_ask"}
     GUEST_MAX = 40  # browsers per family link
 
     def guest_key(self, gid: int, gen: int | None = None) -> str:
@@ -633,6 +633,10 @@ class WebApp:
                 return Resp(200, b"ok", "text/plain")
             if path == "/app" and method == "GET":
                 return self.page()
+            if method == "GET" and (m := re.fullmatch(r"/confirm/([A-Za-z0-9_-]{10,60})", path)):  # the "yes, that's my address" link
+                ok = await mailer.set_confirmed(self.d.db(), m.group(1))
+                hdr = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer"}
+                return Resp(200 if ok else 404, mailer.page("Thank you!" if ok else "Link not found", "You'll get an email when new photos are ready." if ok else "This link isn't valid any more."), "text/html; charset=utf-8", hdr)
             if method == "GET" and (m := re.fullmatch(r"/(unsub|resub)/([A-Za-z0-9_-]{10,60})", path)):  # the one-tap email unsubscribe (and its undo)
                 off = m.group(1) == "unsub"
                 ok = await mailer.set_unsub(self.d.db(), m.group(2), off)
@@ -976,6 +980,37 @@ class WebApp:
             tid = await self.family_of(uid)
             if not tid:
                 return err(403, "Please send /start to the bot and link your account first.")
+        if path == "/api/email":  # a family member's own email address for the "new photos" notes
+            if owner:
+                return err(403, "Use /admin → the family → ✉️ Email.")
+            op = req.get("op")
+            if op == "list":
+                return jresp({"on": mailer.enabled(), "items": await mailer.public_list(db, tid, uid), "max": mailer.MAX_PER_FAMILY})
+            if not mailer.enabled():
+                return err(503, "Email isn't turned on yet.")
+            if op == "remove":
+                if not await mailer.remove_mine(db, tid, uid, str(req.get("id") or "")):
+                    return err(404, "That address is already gone.")
+                return jresp({"ok": True})
+            if op == "add":
+                keys = [(f"em:{uid}", 5), (f"emf:{tid}", 12)]  # (5 a person and 12 a family, an hour)
+                if await self.throttled(keys):
+                    return err(429, "That's a lot of tries. Please wait a little and try again.")
+                await self.strike(keys)
+                res = await mailer.add(db, tid, str(req.get("email") or ""), by=f"u:{uid}", pending=True)
+                if res == "bad":
+                    return err(400, "That doesn't look like an email address.")
+                if res == "dup":
+                    return err(409, "That address is already added.")
+                if res == "full":
+                    return err(409, f"A family can have {mailer.MAX_PER_FAMILY} addresses. Please remove one first.")
+                fam = await db.families.find_one({"thread_id": tid}) or {}
+                sent = await mailer.confirm_request(res, self.d.owner_name, fam.get("name", ""))
+                if not sent:
+                    await db.emails.delete_one({"_id": res["_id"]})
+                    return err(503, "I couldn't send the email just now. Please try again later.")
+                return jresp({"ok": True, "message": "Check your inbox (and spam). Tap the button in the email to confirm."})
+            return err(400, "Bad request")
         if path == "/api/a2hs":  # they've seen the "add to home screen" pop-up the photographer asked for
             if not owner:
                 coll = self.d.db().webpeople if guest else self.d.db().users

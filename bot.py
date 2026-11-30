@@ -4422,7 +4422,7 @@ async def remind_unopened(bot) -> None:
             continue
         people = [u for u in await db.users.find({"thread_id": tid, "pending": {"$ne": True}}).to_list() if u["_id"] != OWNER_ID]
         vk_people = await db.vkusers.find({"thread_id": tid}).to_list() if vkbot.enabled() else []
-        has_mail = mailer.enabled() and await db.emails.count_documents({"tid": tid, "unsub": False}) > 0
+        has_mail = mailer.enabled() and await db.emails.count_documents({"tid": tid, "unsub": False, "ok": {"$ne": False}}) > 0
         if not people and not vk_people and not has_mail:
             continue
         if any(u.get("last_open") and as_utc(u["last_open"]) >= notified for u in people) or \
@@ -6628,12 +6628,12 @@ async def on_admin_button(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         if action == "emr":  # send the setup steps again
             a = setup_email_args(fam)
             sent_n = 0
-            for d in await db.emails.find({"tid": tid, "unsub": False}).to_list():
+            for d in await db.emails.find({"tid": tid, "unsub": False, "ok": {"$ne": False}}).to_list():
                 sent_n += bool(await mailer.welcome(d, OWNER_NAME, fam["name"], a["link"], a["code"], a["tg_url"], a["vk_url"]))
             note = f"📨 Sent the setup steps to {sent_n} address{'' if sent_n == 1 else 'es'}.\n\n"
         context.user_data.pop("adm", None)
         docs = await db.emails.find({"tid": tid}).sort("_id", 1).to_list()
-        lines = [f"• {d['_id']}" + (" (unsubscribed)" if d.get("unsub") else "") for d in docs]
+        lines = [f"• {d['_id']}" + (" (unsubscribed)" if d.get("unsub") else " (waiting for them to confirm)" if d.get("ok") is False else "") for d in docs]
         rows = [[_btn(f"🗑 {d['_id']}"[:40], f"a:emd:{tid}:{i}")] for i, d in enumerate(docs)]
         if len(docs) < mailer.MAX_PER_FAMILY:
             rows.append([_btn("➕ Add an address", f"a:ema:{tid}")])
