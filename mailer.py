@@ -26,6 +26,7 @@ API = "https://api.brevo.com/v3/smtp/email"
 SITE_URL = os.getenv("SITE_URL", "https://photos.photosfromdima.workers.dev").strip().rstrip("/")
 TG_URL = "https://t.me/" + (os.getenv("BOT_USERNAME", "dimaspicsbot").strip().lstrip("@") or "dimaspicsbot")
 VK_URL = os.getenv("VK_PUBLIC_URL", "https://vk.ru/dimasphotos").strip() if (os.getenv("VK_TOKEN") and os.getenv("VK_GROUP_ID")) else ""
+BANNER_URL = os.getenv("BANNER_URL", "").strip() or (f"{SITE_URL}/banner.jpg" if SITE_URL else "")  # (served by the Cloudflare Worker, which is always awake)
 CONTACT_EMAIL = (os.getenv("CONTACT_EMAIL", "") or FROM).strip()
 
 
@@ -81,11 +82,18 @@ def wrap(owner: str, lines: list[str], link: str, button: str, unsub_url: str) -
     paras = "".join(para(l) for l in lines)
     btn = (f'<p style="margin:22px 0"><a href="{_html.escape(link)}" style="background:#d9500f;color:#fff;text-decoration:none;'
            f'padding:12px 22px;border-radius:6px;font-weight:600">{_html.escape(button)}</a></p>') if link else ""
+    o = _html.escape(owner)
+    rows = "".join(f'<p style="margin:0 0 3px">{_html.escape(a)}: <a href="{_html.escape(u)}" style="color:#d9500f">{_html.escape(c)}</a></p>' for a, c, u in contact)
+    banner = ""
+    if BANNER_URL:
+        alt = _html.escape(f"{owner}'s Photos")
+        banner = (f'<p style="margin:18px 0 0"><a href="{_html.escape(VK_URL or SITE_URL)}"><img src="{_html.escape(BANNER_URL)}" alt="{alt}" width="428" '
+                  'style="display:block;width:100%;max-width:428px;height:auto;border-radius:8px;border:0"></a></p>')
     html = ('<div style="font-family:Georgia,serif;background:#223f4c;padding:28px 12px"><div style="max-width:480px;margin:auto;background:#f6f3ee;'
             f'border-radius:10px;padding:26px;color:#223f4c;font-size:16px;line-height:1.5">{paras}{btn}'
-            f'<div style="margin:26px 0 0;padding-top:16px;border-top:1px solid #d8d2c6;font-size:14px"><p style="margin:0 0 6px;font-weight:600">Contact {_html.escape(owner)}</p>'
-            + "".join(f'<p style="margin:0 0 3px">{_html.escape(a)}: <a href="{_html.escape(u)}" style="color:#d9500f">{_html.escape(c)}</a></p>' for a, c, u in contact) + '</div>'
-            f'<p style="margin:22px 0 0;font-size:12px;color:#6b7c82">You get this because {_html.escape(owner)} added your address. '
+            f'<div style="margin:26px 0 0;padding-top:16px;border-top:1px solid #d8d2c6;font-size:14px"><p style="margin:0 0 6px;font-weight:600">Contact {o}</p>{rows}</div>'
+            f'{banner}'
+            f'<p style="margin:22px 0 0;font-size:12px;color:#6b7c82">You get this because {o} added your address. '
             f'<a href="{_html.escape(unsub_url)}" style="color:#6b7c82">Unsubscribe</a></p></div></div>')
     return text, html
 
