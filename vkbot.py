@@ -713,8 +713,17 @@ async def on_event(e: dict) -> None:
         await touch(peer)
     if PAUSED:
         user, note = None, "Бот на паузе"
+    answered = False
+    if user and payload.get("c") in ("dgo", "dmore", "orig"):  # (slow: uploading files can take a while, so answer the tap first)
+        answered = True
+        await answer_event(e, peer, "Готовлю файлы…")
     if user:
         note = await do_command(peer, user, payload.get("c"), payload)
+    if not answered:
+        await answer_event(e, peer, note)
+
+
+async def answer_event(e: dict, peer: int, note: str | None) -> None:
     try:
         await call("messages.sendMessageEventAnswer", event_id=e.get("event_id"), user_id=peer, peer_id=e.get("peer_id", peer),
                    event_data=json.dumps({"type": "show_snackbar", "text": (note or "Готово")[:90]}, ensure_ascii=False))
