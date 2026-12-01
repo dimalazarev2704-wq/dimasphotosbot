@@ -460,7 +460,7 @@ The bare address (`https://photos.photosfromdima.workers.dev`, no `/web`) shows 
 
 ## VK (for families who use VK instead of Telegram)
 
-The photos stay in Telegram (that is where you upload). The VK bot shows the same galleries to the same families, in Russian: 📷 all photos, 📅 by date, 📍 by place, ⭐ best shots, ♥ favourites, 📥 originals as files, a 🌐 website button, and a "new photos" note when you tell a family about new photos. Not in VK: suggestions, trusted photographers, "In process", the admin panel (you stay in Telegram for those). Videos are opened on the website (VK only lets a bot upload videos with a personal key).
+The photos stay in Telegram (that is where you upload). The VK bot shows the same galleries to the same families, in Russian: 📷 all photos, 📅 by date, 📍 by place, ⭐ best shots, ♥ favourites, 📥 originals as files (the "📥 Скачать" window lets a person download everything by date, place, favourites or all, 20 files at a time with a "more" button), a 🌐 website button, and a "new photos" note when you tell a family about new photos. Not in VK: suggestions, trusted photographers, "In process", the admin panel (you stay in Telegram for those). Videos are opened on the website (VK only lets a bot upload videos with a personal key).
 
 **Setup (free):**
 1. In VK, make a community (a public page or a group). Open **Manage → Messages** and turn **Community messages** on. Under **Bot settings** turn on **Bot abilities**, and tick **Add "Start" button** if it's there.

@@ -132,6 +132,7 @@ async def main_keyboard(tid: int) -> dict:
     rows.append(second)
     fam = await B.db.families.find_one({"thread_id": tid})
     url = B.web_link_url(fam) if fam else ""
+    rows.append([text_btn("📥 Скачать", "dl")])
     last = [text_btn("⭐ Отзыв", "review"), text_btn("❓ Помощь", "help")]
     if url:
         last.insert(0, link_btn("🌐 Сайт", url))
@@ -144,7 +145,7 @@ HELP = (
     "📷 Все фото, 📅 По датам и 📍 По местам показывают фотографии вашей семьи.\n"
     "⭐ Лучшие (если есть) — снимки, которые выбрал фотограф.\n"
     "♥ Под фото нажмите номер, чтобы добавить его в избранное; «♥ Избранное» покажет их все.\n"
-    "📥 «Оригиналы» присылает файлы в полном качестве.\n"
+    "📥 «Оригиналы» присылает файлы в полном качестве, а кнопка «📥 Скачать» — целиком по дате, месту или избранному.\n"
     "⭐ «Отзыв» — оставьте оценку и пару слов о съёмке.\n"
     "🆘 Если что-то не получается, нажмите «Написать фотографу» под этим сообщением.\n"
     "🎬 Видео смотрите на сайте (кнопка «🌐 Сайт»)."
@@ -290,23 +291,67 @@ async def show_photos(peer: int, tid: int, spec: str, offset: int = 0) -> None:
         await send(peer, "Это всё! 📸", await main_keyboard(tid))
 
 
-async def show_dates(peer: int, tid: int, page: int = 0) -> None:
+DL_BATCH = 20  # files per tap (two messages of 10 attachments)
+
+
+async def show_download_menu(peer: int, tid: int) -> None:
+    """The little "download" window: pick what to download."""
+    rows = [[cb_btn("📅 По дате", {"c": "ddates"}), cb_btn("📍 По месту", {"c": "dlocs"})],
+            [cb_btn("♥ Избранное", {"c": "dgo", "s": "f"}), cb_btn("📷 Все фото", {"c": "dgo", "s": "a"})]]
+    if await B.has_best(tid):
+        rows.append([cb_btn("⭐ Лучшие", {"c": "dgo", "s": "b"})])
+    await send(peer, "📥 Что скачать? Пришлю файлы в полном качестве.", {"inline": True, "buttons": rows})
+
+
+async def send_originals(peer: int, tid: int, spec: str, offset: int = 0) -> str | None:
+    try:
+        await call("messages.setActivity", peer_id=peer, type="typing")
+    except (VKError, HTTP_ERROR):
+        pass
+    query, asc = await build_query(spec, tid, peer)
+    order = 1 if asc else -1
+    docs = [d for d in await B.db.photos.find(query).sort([("date", order), ("message_id", order)]).to_list() if d.get("kind") != "video"]
+    if not docs:
+        await send(peer, "Здесь пока нет фото для скачивания." + (" Отметьте снимки через ♥, и они появятся тут." if spec == "f" else ""), await main_keyboard(tid))
+        return None
+    batch = docs[offset:offset + DL_BATCH]
+    if not batch:
+        await send(peer, "Это всё! 📥", await main_keyboard(tid))
+        return None
+    atts = [a for a in [await vk_doc(d, peer) for d in batch] if a]
+    if not atts:
+        await send(peer, "Не получилось отправить файлы. Попробуйте ещё раз позже.", await main_keyboard(tid))
+        return None
+    end = offset + len(batch)
+    head = f"📥 Файлы {offset + 1}–{end} из {len(docs)}:"
+    for i in range(0, len(atts), 10):
+        await send(peer, head if i == 0 else "…", None, ",".join(atts[i:i + 10]))
+    await B.count_download(tid, len(atts))
+    if end < len(docs):
+        left = len(docs) - end
+        await send(peer, f"Осталось ещё {left}.", {"inline": True, "buttons": [[cb_btn(f"📥 Ещё {min(left, DL_BATCH)}", {"c": "dmore", "s": spec, "o": end}, "primary")]]})
+    else:
+        await send(peer, "Готово! ✅", await main_keyboard(tid))
+    return "Отправляю файлы…"
+
+
+async def show_dates(peer: int, tid: int, page: int = 0, dl: bool = False) -> None:
     cur = await B.db.photos.aggregate([{"$match": await B.scope(tid)}, {"$group": {"_id": "$date", "n": {"$sum": 1}}}, {"$sort": {"_id": -1}}])
     rows = await cur.to_list()
     if not rows:
         await send(peer, "Пока нет фото. Загляните позже! 📸", await main_keyboard(tid))
         return
-    await send(peer, "Выберите дату:", pick_keyboard([(f"{ru_date(r['_id'])} ({r['n']})", f"d:{r['_id']}") for r in rows], page, "dates"))
+    await send(peer, "Выберите дату:", pick_keyboard([(f"{ru_date(r['_id'])} ({r['n']})", f"d:{r['_id']}") for r in rows], page, "ddates" if dl else "dates"))
 
 
-async def show_locs(peer: int, tid: int, page: int = 0) -> None:
+async def show_locs(peer: int, tid: int, page: int = 0, dl: bool = False) -> None:
     cur = await B.db.photos.aggregate([{"$match": await B.scope(tid)}, {"$group": {"_id": "$loc_id", "loc": {"$first": "$location"}, "n": {"$sum": 1}}}])
     rows = await cur.to_list()
     if not rows:
         await send(peer, "Пока нет фото. Загляните позже! 📸", await main_keyboard(tid))
         return
     rows.sort(key=lambda r: (r["_id"] == "none", (r["loc"] or "").casefold()))
-    await send(peer, "Выберите место:", pick_keyboard([((r["loc"] or "Без места")[:30] + f" ({r['n']})", f"l:{r['_id']}") for r in rows], page, "locs"))
+    await send(peer, "Выберите место:", pick_keyboard([((r["loc"] or "Без места")[:30] + f" ({r['n']})", f"l:{r['_id']}") for r in rows], page, "dlocs" if dl else "locs"))
 
 
 def pick_keyboard(items: list, page: int, kind: str) -> dict:
@@ -314,7 +359,7 @@ def pick_keyboard(items: list, page: int, kind: str) -> dict:
     chunk = items[page * DATES_PER_PAGE:(page + 1) * DATES_PER_PAGE]
     rows = []
     for i in range(0, len(chunk), 2):
-        rows.append([cb_btn(lbl, {"c": "go", "s": spec}) for lbl, spec in chunk[i:i + 2]])
+        rows.append([cb_btn(lbl, {"c": "dgo" if kind in ("ddates", "dlocs") else "go", "s": spec}) for lbl, spec in chunk[i:i + 2]])
     nav = []
     if page > 0:
         nav.append(cb_btn("⬅️", {"c": "page", "k": kind, "p": page - 1}))
@@ -354,8 +399,23 @@ async def do_command(peer: int, user: dict, cmd: str, p: dict) -> str | None:
         await show_dates(peer, tid, 0)
     elif cmd == "locs":
         await show_locs(peer, tid, 0)
+    elif cmd == "dl":
+        await show_download_menu(peer, tid)
+    elif cmd == "ddates":
+        await show_dates(peer, tid, 0, True)
+    elif cmd == "dlocs":
+        await show_locs(peer, tid, 0, True)
+    elif cmd == "dgo":
+        return await send_originals(peer, tid, str(p.get("s", "a"))[:60], 0)
+    elif cmd == "dmore":
+        return await send_originals(peer, tid, str(p.get("s", "a"))[:60], max(0, int(p.get("o", 0))))
     elif cmd == "page":
-        await (show_dates if p.get("k") == "dates" else show_locs)(peer, tid, max(0, int(p.get("p", 0))))
+        k = p.get("k")
+        pg = max(0, int(p.get("p", 0)))
+        if k in ("dates", "ddates"):
+            await show_dates(peer, tid, pg, k == "ddates")
+        else:
+            await show_locs(peer, tid, pg, k == "dlocs")
     elif cmd == "go":
         await show_photos(peer, tid, str(p.get("s", "a"))[:60], 0)
     elif cmd == "more":
