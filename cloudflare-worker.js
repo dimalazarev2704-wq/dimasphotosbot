@@ -1,6 +1,7 @@
 // Free Cloudflare Worker: gives the website a nicer address (yourname.workers.dev), keeps the Render service awake,
 // shows a friendly page when Render is down/asleep, and has a /status page.
 // Set ORIGIN to your Render address (no trailing slash).
+const GOOGLE_FILE = "";  // paste the file name Google Search Console gives you between the quotes, e.g. "google1a2b3c4d5e6f7890.html"
 const ORIGIN = "https://dimasphotosbot-5787.onrender.com";
 const CONTACT = "photosfromdima@yahoo.com";
 const WAIT_MS = 25000; // how long to wait for Render before showing the "waking up" page
@@ -223,8 +224,8 @@ export default {
     if (url.pathname === "/banner.jpg") return b64img(BANNER_B64, 86400);  // (the picture at the bottom of the emails)
     const pm = url.pathname.match(/^\/p\/(\d+)\.jpg$/);
     if (pm && PHOTOS[pm[1]]) return b64img(PHOTOS[pm[1]], 86400);
-    const gv = url.pathname.match(/^\/(google[0-9a-f]{8,32}\.html)$/);  // (Google Search Console's "HTML file" check: the file's text is just its own name)
-    if (gv) return new Response("google-site-verification: " + gv[1], {headers: {"content-type": "text/html; charset=utf-8"}});
+    if (GOOGLE_FILE && url.pathname === "/" + GOOGLE_FILE)  // (Google Search Console's "HTML file" check: only YOUR file name answers; any other name is a normal 404)
+      return new Response("google-site-verification: " + GOOGLE_FILE, {headers: {"content-type": "text/html; charset=utf-8"}});
     if (url.pathname === "/robots.txt")
       return new Response("User-agent: *\nAllow: /$\nDisallow: /web\nDisallow: /app\nDisallow: /w/\nDisallow: /api/\nSitemap: " + url.origin + "/sitemap.xml\n", { headers: { "content-type": "text/plain" } });
     if (url.pathname === "/sitemap.xml")
