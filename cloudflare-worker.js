@@ -1,7 +1,7 @@
 // Free Cloudflare Worker: gives the website a nicer address (yourname.workers.dev), keeps the Render service awake,
 // shows a friendly page when Render is down/asleep, and has a /status page.
 // Set ORIGIN to your Render address (no trailing slash).
-const GOOGLE_FILE = "";  // paste the file name Google Search Console gives you between the quotes, e.g. "google1a2b3c4d5e6f7890.html"
+const GOOGLE_FILE = "googleb13a4f65bda8c9a7.html";  // paste the file name Google Search Console gives you between the quotes, e.g. "google1a2b3c4d5e6f7890.html"
 const ORIGIN = "https://dimasphotosbot-5787.onrender.com";
 const CONTACT = "photosfromdima@yahoo.com";
 const WAIT_MS = 25000; // how long to wait for Render before showing the "waking up" page
