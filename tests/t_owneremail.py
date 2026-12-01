@@ -21,7 +21,7 @@ async def main():
     d = fake.DB(); bot.db = d; vkbot.B = bot; tg = TG(); bot._APP = type("A", (), {"bot": tg})(); bot.OWNER_ID = 1
     check("alerts go to the sender address by default", bot.OWNER_EMAIL == "me@x.com")
     bot.owner_email("Hi", "line one\nline two"); await settle()
-    check("plain alert sent", len(mails) == 1 and mails[0]["to"] == "me@x.com" and mails[0]["subject"] == "Hi" and "<p>line two</p>" in mails[0]["html"], mails)
+    check("plain alert sent", len(mails) == 1 and mails[0]["to"] == "me@x.com" and mails[0]["subject"] == "Hi" and ">line two</p>" in mails[0]["html"] and "Open Telegram" in mails[0]["html"], mails)
     mails.clear(); bot.owner_email("<b>x</b>", "a < b & c"); await settle()
     check("text is escaped in the html", "a &lt; b &amp; c" in mails[0]["html"], mails[0]["html"])
     # VK joins email the photographer; other VK notices don't

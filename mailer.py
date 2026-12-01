@@ -220,10 +220,33 @@ async def notify(db, tids: list, owner: str, kind: str = "new") -> int:
     return n
 
 
-async def send_plain(to: str, subject: str, text: str) -> bool:
-    """A short plain note (used for the photographer's own alerts)."""
-    html = "<div style=\"font-family:Georgia,serif;font-size:16px;color:#223f4c;line-height:1.5\">" + "".join(f"<p>{_html.escape(l)}</p>" for l in text.split("\n") if l.strip()) + "</div>"
-    return await send(to, subject, text, html)
+async def send_plain(to: str, subject: str, text: str, link: str = "", button: str = "") -> bool:
+    """A nice-looking note for the photographer's own alerts (someone joined, photos waiting, ...)."""
+    link = link or TG_URL
+    button = button or "Open Telegram"
+    subject = subject.strip()
+    emoji = ""
+    m = re.match(r"^(\S+)\s+(.*)$", subject)
+    if m and not m.group(1)[0].isalnum():  # (a leading emoji becomes the big icon)
+        emoji, title = m.group(1), m.group(2)
+    else:
+        title = subject
+    def para(l: str) -> str:
+        e = _html.escape(l.strip())
+        e = re.sub(r"(https?://[^\s<]*[^\s<,.;:!?)])", r'<a href="\1" style="color:#d9500f">\1</a>', e)
+        return f'<p style="margin:0 0 14px">{e}</p>'
+    body = "".join(para(l) for l in text.split("\n") if l.strip())
+    icon = f'<div style="font-size:38px;line-height:1;margin:0 0 10px">{_html.escape(emoji)}</div>' if emoji else ""
+    btn = (f'<p style="margin:22px 0 4px"><a href="{_html.escape(link)}" style="background:#d9500f;color:#fff;text-decoration:none;'
+           f'padding:12px 22px;border-radius:6px;font-weight:600;display:inline-block">{_html.escape(button)}</a></p>')
+    html = ('<div style="font-family:Georgia,serif;background:#223f4c;padding:28px 12px"><div style="max-width:480px;margin:auto;background:#f6f3ee;'
+            'border-radius:10px;overflow:hidden;color:#223f4c;font-size:16px;line-height:1.5">'
+            f'<div style="background:#1a313c;padding:22px 26px;text-align:center;color:#f6f3ee">{icon}'
+            f'<div style="font-size:20px;letter-spacing:.03em">{_html.escape(title)}</div></div>'
+            f'<div style="padding:24px 26px 26px">{body}{btn}'
+            f'<p style="margin:22px 0 0;padding-top:14px;border-top:1px solid #d8d2c6;font-size:12px;color:#6b7c82">'
+            f'{_html.escape(FROM_NAME)} · an automatic note for you, the photographer</p></div></div></div>')
+    return await send(to, subject, text + f"\n\n{button}: {link}", html)
 
 
 def page(title: str, body: str, undo: str = "") -> bytes:
