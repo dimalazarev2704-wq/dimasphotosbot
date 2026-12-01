@@ -146,6 +146,7 @@ HELP = (
     "♥ Под фото нажмите номер, чтобы добавить его в избранное; «♥ Избранное» покажет их все.\n"
     "📥 «Оригиналы» присылает файлы в полном качестве.\n"
     "⭐ «Отзыв» — оставьте оценку и пару слов о съёмке.\n"
+    "🆘 Если что-то не получается, нажмите «Написать фотографу» под этим сообщением.\n"
     "🎬 Видео смотрите на сайте (кнопка «🌐 Сайт»)."
 )
 
@@ -334,6 +335,9 @@ async def do_command(peer: int, user: dict, cmd: str, p: dict) -> str | None:
         await send(peer, f"Здравствуйте, {user['first_name']}! Что показать? 👇", await main_keyboard(tid))
     elif cmd == "help":
         await send(peer, HELP, await main_keyboard(tid))
+        await send(peer, "Не нашли ответ?", help_ask_keyboard())
+    elif cmd == "ask":
+        await start_help(peer)
     elif cmd == "review":
         return await start_review(peer)
     elif cmd == "rate":
@@ -402,7 +406,7 @@ async def start_review(peer: int) -> str | None:
 
 async def ask_review_text(peer: int, stars: int) -> None:
     stars = min(max(stars, 1), 5)
-    await B.db.vkstate.update_one({"_id": peer}, {"$set": {"rv": stars, "at": datetime.now(timezone.utc)}}, upsert=True)
+    await B.db.vkstate.update_one({"_id": peer}, {"$set": {"rv": stars, "at": datetime.now(timezone.utc)}, "$unset": {"ask": ""}}, upsert=True)
     await send(peer, f"{'⭐' * stars}\n\nНапишите пару слов об отзыве одним сообщением. Чтобы отменить, нажмите «Меню».")
 
 
@@ -422,6 +426,40 @@ async def wall_post(text: str) -> int:
     """Posts to the community wall as the community."""
     r = await call("wall.post", owner_id=-int(VK_GROUP_ID), from_group=1, message=text[:4000])
     return int((r or {}).get("post_id") or 0)
+
+
+# ---------- asking the photographer for help ----------
+
+HELP_MAX = 800
+HELP_WAIT_MIN = 30
+HELP_PER_HOUR = 3
+
+
+def help_ask_keyboard() -> dict:
+    return {"inline": True, "buttons": [[cb_btn("🆘 Написать фотографу", {"c": "ask"})]]}
+
+
+async def start_help(peer: int) -> None:
+    await B.db.vkstate.update_one({"_id": peer}, {"$set": {"ask": True, "at": datetime.now(timezone.utc)}, "$unset": {"rv": ""}}, upsert=True)
+    await send(peer, "🆘 Опишите одним сообщением, что случилось или что вам нужно. Я передам это фотографу, и он ответит вам здесь.\n\nЧтобы отменить, нажмите «Меню».")
+
+
+async def save_help(peer: int, user: dict, text: str) -> None:
+    await B.db.vkstate.delete_one({"_id": peer})
+    now = datetime.now(timezone.utc)
+    recent = [d for d in await B.db.helps.find({"uid": peer}).to_list() if d.get("created") and (now - d["created"].replace(tzinfo=d["created"].tzinfo or timezone.utc)).total_seconds() < 3600]
+    if len(recent) >= HELP_PER_HOUR:
+        await send(peer, "Вы уже отправили несколько сообщений. Подождите, пожалуйста, ответа фотографа. 🙏", await main_keyboard(user["thread_id"]))
+        return
+    doc = {"_id": secrets.token_hex(4), "uid": peer, "tid": user["thread_id"], "name": user.get("first_name") or "", "text": text.strip()[:HELP_MAX], "created": now}
+    await B.db.helps.insert_one(doc)
+    reply = "Спасибо! Я передал ваше сообщение фотографу. Он ответит вам здесь, в сообщениях сообщества. 🙏"
+    note = await B.away_text(True)
+    await send(peer, reply + (f"\n\n{note}" if note else ""), await main_keyboard(user["thread_id"]))
+    fam = await B.db.families.find_one({"thread_id": user["thread_id"]}) or {}
+    body = (f"🆘 Help request from {doc['name']} (VK, {fam.get('name', '?')} family):\n\n{doc['text']}\n\n"
+            f"Answer them in the VK inbox: https://vk.com/gim{VK_GROUP_ID}?sel={peer}")
+    await notify_owner(body, f"🆘 {doc['name']} ({fam.get('name', '?')} family) asked for help on VK")
 
 
 # ---------- people: linking ----------
@@ -534,6 +572,14 @@ async def on_message(m: dict) -> None:
     if not cmd:
         st = await B.db.vkstate.find_one({"_id": peer})
         raw = (m.get("text") or "").strip()
+        if st and st.get("ask") and raw and raw.lower() not in MENU_WORDS:
+            at = st.get("at")
+            if at and (datetime.now(timezone.utc) - at.replace(tzinfo=at.tzinfo or timezone.utc)).total_seconds() < HELP_WAIT_MIN * 60:
+                if len(raw) < 3:
+                    await send(peer, "Напишите, пожалуйста, чуть подробнее. 🙂")
+                else:
+                    await save_help(peer, user, raw)
+                return
         if st and st.get("rv") and raw and raw.lower() not in MENU_WORDS:
             at = st.get("at")
             if at and (datetime.now(timezone.utc) - at.replace(tzinfo=at.tzinfo or timezone.utc)).total_seconds() < REVIEW_WAIT_MIN * 60:

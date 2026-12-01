@@ -481,6 +481,8 @@ The photos stay in Telegram (that is where you upload). The VK bot shows the sam
 
 **Emails to you:** when email is on, you also get an email (to `OWNER_EMAIL`, or the `EMAIL_FROM` address if that's empty) when someone joins a family in Telegram or VK, and when photos are waiting for you to check (suggested by a family, or sent by a trusted photographer). The Telegram messages you already get stay as they are.
 
+**Asking for help in VK:** the ❓ Помощь button shows how the bot works, with a **🆘 Написать фотографу** button under it. They write one message, and you get it in Telegram (and by email) with a link straight to that VK chat so you can answer there. Three requests an hour per person, and the away note is added to their thank-you when away mode is on.
+
 **Away mode:** `/admin` → 🌙 Away mode turns on a short note (you can write your own) that people see right after they message you, in Telegram, the app and VK. Your replies still go out as normal.
 
 **Reminders and activity:** if nobody in a family (Telegram *or* VK) opens new photos within 3 days, each person gets one gentle reminder. A family's page in `/admin` shows when they last opened the photos, whether they saw the newest ones, their favorites, and how many full-quality photos they saved.
