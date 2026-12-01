@@ -980,6 +980,8 @@ class WebApp:
             tid = await self.family_of(uid)
             if not tid:
                 return err(403, "Please send /start to the bot and link your account first.")
+            if uid > 0 and await self.d.db().users.find_one({"_id": uid, "paused": True}):
+                return err(403, "⏸ Your access to the photos is paused for now. Please contact the photographer.")
         if path == "/api/email":  # a family member's own email address for the "new photos" notes
             if owner:
                 return err(403, "Use /admin → the family → ✉️ Email.")

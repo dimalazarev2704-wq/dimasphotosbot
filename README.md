@@ -483,6 +483,8 @@ The photos stay in Telegram (that is where you upload). The VK bot shows the sam
 
 **Asking for help in VK:** the ❓ Помощь button shows how the bot works, with a **🆘 Написать фотографу** button under it. They write one message, and you get it in Telegram (and by email) with a link straight to that VK chat so you can answer there. Three requests an hour per person, and the away note is added to their thank-you when away mode is on.
 
+**Pausing a person:** in `/admin` → a family → 👥 Members, every person has a small **⏸** button (▶️ when paused). A paused person is shut out: in Telegram the bot ignores everything except one short note, the app and website refuse them, VK shows only a short notice, and they get no new-photo messages, reminders or emails. Nothing is deleted (their favorites and family stay), and ▶️ turns everything back on. A paused person can't unlink and relink to get around it, because the bot ignores them. You can't pause yourself.
+
 **Away mode:** `/admin` → 🌙 Away mode turns on a short note (you can write your own) that people see right after they message you, in Telegram, the app and VK. Your replies still go out as normal.
 
 **Reminders and activity:** if nobody in a family (Telegram *or* VK) opens new photos within 3 days, each person gets one gentle reminder. A family's page in `/admin` shows when they last opened the photos, whether they saw the newest ones, their favorites, and how many full-quality photos they saved.

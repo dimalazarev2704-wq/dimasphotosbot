@@ -86,6 +86,7 @@ from telegram.ext import (
     CallbackQueryHandler,
     ApplicationHandlerStop,
     CommandHandler,
+    TypeHandler,
     ContextTypes,
     MessageHandler,
     filters,
@@ -878,6 +879,33 @@ def menu_markup(extra: list | None = None) -> InlineKeyboardMarkup:
             [InlineKeyboardButton("🌐 Language", callback_data="lg:t")],
         ]
     )
+
+
+PAUSED_TG: set = set()  # Telegram people the photographer paused (the bot ignores them); loaded at start
+_pz_told: dict = {}
+
+
+async def gate_paused(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Runs before every other handler: a paused person gets one short note (at most an hour apart) and nothing else works for them."""
+    u, chat = update.effective_user, update.effective_chat
+    if not u or u.id not in PAUSED_TG or (chat and chat.type != "private"):
+        return
+    now = time.time()
+    q = update.callback_query
+    if q:
+        try:
+            await q.answer("⏸ Your access is paused for now.", show_alert=True)
+        except TelegramError:
+            pass
+    elif update.effective_message and now - _pz_told.get(u.id, 0) > 3600:
+        _pz_told[u.id] = now
+        if len(_pz_told) > 500:
+            _pz_told.clear()
+        try:
+            await update.effective_message.reply_text(f"⏸ Your access to the photos is paused for now. Please contact {OWNER_NAME}.")
+        except TelegramError:
+            pass
+    raise ApplicationHandlerStop
 
 
 async def my_thread(context: ContextTypes.DEFAULT_TYPE, user_id: int) -> int | None:
@@ -2433,7 +2461,7 @@ async def suggestion_notify_offer(bot, doc: dict, tids: list, day: str, place: s
     """After suggested photos are published: asks the photographer, in the batch's topic, whether to tell the families."""
     try:
         fams = [f for f in await db.families.find({"thread_id": {"$in": tids}}).to_list()]
-        people = [u for u in await db.users.find({"thread_id": {"$in": tids}, "pending": {"$ne": True}}).to_list()
+        people = [u for u in await db.users.find({"thread_id": {"$in": tids}, "pending": {"$ne": True}, "paused": {"$ne": True}}).to_list()
                   if u["_id"] not in (OWNER_ID, doc["from_id"])]
         if not fams or not people:
             return
@@ -2458,7 +2486,7 @@ async def notify_offer(context: ContextTypes.DEFAULT_TYPE, up: dict, who: int):
     if not up or not up.get("count"):
         return "", None
     tids = [t for t in await groups_list_one(up["gid"]) if t not in up.get("skip", [])] if up.get("gid") else [up["thread_id"]]
-    people = [u for u in await db.users.find({"thread_id": {"$in": tids}, "pending": {"$ne": True}}).to_list() if u["_id"] != who] if tids else []
+    people = [u for u in await db.users.find({"thread_id": {"$in": tids}, "pending": {"$ne": True}, "paused": {"$ne": True}}).to_list() if u["_id"] != who] if tids else []
     if not people:
         return "", None
     token = secrets.token_hex(4)
@@ -2547,7 +2575,7 @@ async def on_notify_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     text, markup = notify_message(info)
     await db.families.update_many({"thread_id": {"$in": info.get("tids") or [info["tid"]]}}, {"$set": {"notified_at": datetime.now(timezone.utc), "reminded": False}})
     sent = failed = 0
-    for u in await db.users.find({"thread_id": {"$in": info.get("tids") or [info["tid"]]}, "pending": {"$ne": True}}).to_list():
+    for u in await db.users.find({"thread_id": {"$in": info.get("tids") or [info["tid"]]}, "pending": {"$ne": True}, "paused": {"$ne": True}}).to_list():
         if u["_id"] in (info["who"], info.get("skip")):
             continue
         try:
@@ -4511,8 +4539,8 @@ async def remind_unopened(bot) -> None:
         r = await db.families.update_one({"thread_id": tid, "reminded": False}, {"$set": {"reminded": True}})  # (claimed first, so a restart can't send it twice)
         if not getattr(r, "modified_count", 1):
             continue
-        people = [u for u in await db.users.find({"thread_id": tid, "pending": {"$ne": True}}).to_list() if u["_id"] != OWNER_ID]
-        vk_people = await db.vkusers.find({"thread_id": tid}).to_list() if vkbot.enabled() else []
+        people = [u for u in await db.users.find({"thread_id": tid, "pending": {"$ne": True}, "paused": {"$ne": True}}).to_list() if u["_id"] != OWNER_ID]
+        vk_people = await db.vkusers.find({"thread_id": tid, "paused": {"$ne": True}}).to_list() if vkbot.enabled() else []
         has_mail = mailer.enabled() and await db.emails.count_documents({"tid": tid, "unsub": False, "ok": {"$ne": False}}) > 0
         if not people and not vk_people and not has_mail:
             continue
@@ -4794,7 +4822,7 @@ async def not_opened_data() -> list[dict]:
     out = []
     for fam in await db.families.find({}).to_list():
         tid = fam["thread_id"]
-        people = [u for u in await db.users.find({"thread_id": tid, "pending": {"$ne": True}}).to_list() if u["_id"] != OWNER_ID]
+        people = [u for u in await db.users.find({"thread_id": tid, "pending": {"$ne": True}, "paused": {"$ne": True}}).to_list() if u["_id"] != OWNER_ID]
         if not people:
             continue
         notified = as_utc(fam.get("notified_at"))
@@ -4835,7 +4863,7 @@ async def remind_family(bot, tid: int) -> tuple[bool, str]:
     last = as_utc(fam.get("manual_reminded"))
     if last and datetime.now(timezone.utc) - last < MANUAL_REMIND_GAP:
         return False, f"You reminded them {ago_text(last)}. Please wait a bit before sending another."
-    people = [u for u in await db.users.find({"thread_id": tid, "pending": {"$ne": True}}).to_list() if u["_id"] != OWNER_ID]
+    people = [u for u in await db.users.find({"thread_id": tid, "pending": {"$ne": True}, "paused": {"$ne": True}}).to_list() if u["_id"] != OWNER_ID]
     if not people:
         return False, "Nobody has linked in that family yet."
     await db.families.update_one({"thread_id": tid}, {"$set": {"manual_reminded": datetime.now(timezone.utc)}})  # (claimed first, so a double tap can't send twice)
@@ -6189,28 +6217,30 @@ async def members_view(tid: int):
         return None
     people = await db.users.find({"thread_id": tid}).sort("first_name", 1).to_list()
     rows = [[_btn(f"Unlink {p['first_name']}"[:40], f"a:ul:{tid}:{p['_id']}"),
-             _btn(f"📸 Photographer: {line_state_label(p)} · {p['first_name']}"[:40], f"a:ln:{tid}:{p['_id']}")]
+             _btn(f"📸 Photographer: {line_state_label(p)} · {p['first_name']}"[:40], f"a:ln:{tid}:{p['_id']}"),
+             _btn("▶️" if p.get("paused") else "⏸", f"a:pz:t:{tid}:{p['_id']}")]
             for p in people[:25]]
     vk_people = await db.vkusers.find({"thread_id": tid}).sort("first_name", 1).to_list() if vkbot.enabled() else []
-    rows += [[_btn(f"🇷🇺 Remove {v['first_name']} (VK)"[:40], f"a:vku:{v['_id']}")] for v in vk_people[:15]]
+    rows += [[_btn(f"🇷🇺 Remove {v['first_name']} (VK)"[:40], f"a:vku:{v['_id']}"), _btn("▶️" if v.get("paused") else "⏸", f"a:pz:v:{tid}:{v['_id']}")] for v in vk_people[:15]]
     rows.append([_btn("⬅️ Back", f"a:f:{tid}")])
     if not people and not vk_people:
         text = f"No one has linked to the {fam['name']} family yet."
     elif not people:
-        text = f"👥 {fam['name']} family members:\n" + "\n".join(f"• 🇷🇺 {v['first_name']} (VK id {v['_id']})" for v in vk_people[:15])
+        text = f"👥 {fam['name']} family members:\n" + "\n".join(f"• 🇷🇺 {v['first_name']} (VK id {v['_id']})" + (" ⏸ PAUSED" if v.get("paused") else "") for v in vk_people[:15])
     else:
         lines = [
             f"• {p['first_name']} (id {p['_id']}" + (f", @{p['username']}" if p.get("username") else "") + ")"
             + (" 📸 photographer" if p.get("upline") else "")
             + (f" — added by {p['added_by']}" if p.get("added_by") else "")
             + (" ⏳ hasn't confirmed their name yet" if p.get("pending") else "")
+            + (" ⏸ PAUSED" if p.get("paused") else "")
             for p in people[:25]
         ]
         text = f"👥 {fam['name']} family members:\n" + "\n".join(lines)
         if len(people) > 25:
             text += f"\n…and {len(people) - 25} more."
-        text += "".join(f"\n• 🇷🇺 {v['first_name']} (VK id {v['_id']})" for v in vk_people[:15])
-    return text, InlineKeyboardMarkup(rows)
+        text += "".join(f"\n• 🇷🇺 {v['first_name']} (VK id {v['_id']})" + (" ⏸ PAUSED" if v.get("paused") else "") for v in vk_people[:15])
+    return text + "\n\n⏸ = pause that person (the bot stops answering them until you tap ▶️).", InlineKeyboardMarkup(rows)
 
 
 async def stats_text() -> str:
@@ -7353,9 +7383,22 @@ async def on_admin_button(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         else:
             await show("That family no longer exists.", one_button("⬅️ Families", "a:fl:0"))
 
+    elif action == "pz":  # pause / resume one person (a:pz:t|v:<family>:<id>)
+        kind, tid, pid = parts[2], int(parts[3]), int(parts[4])
+        coll = db.vkusers if kind == "v" else db.users
+        who = await coll.find_one({"_id": pid, "thread_id": tid})
+        if who and not (kind == "t" and is_owner(pid)):
+            now_paused = not who.get("paused")
+            await coll.update_one({"_id": pid}, {"$set": {"paused": now_paused}})
+            if kind == "t":
+                (PAUSED_TG.add if now_paused else PAUSED_TG.discard)(pid)
+        view = await members_view(tid)
+        await show(*view) if view else await show("That family no longer exists.", one_button("⬅️ Families", "a:fl:0"))
+
     elif action == "ul":
         tid, uid = int(parts[2]), int(parts[3])
         r = await db.users.delete_one({"_id": uid, "thread_id": tid})
+        PAUSED_TG.discard(uid)
         await db.favs.delete_many({"uid": uid})
         await db.seen.delete_many({"uid": uid})
         if getattr(r, "deleted_count", 1):
@@ -8112,7 +8155,7 @@ class WebDeps:
 
     async def signout_request(self, pid: int, tid: int, dev: str, name: str, device: str, last) -> int:
         """A child asked to be signed out of one device: tell the family's parents, with Sign out / Don't sign out buttons. Returns how many were told."""
-        people = await db.users.find({"thread_id": tid, "pending": {"$ne": True}}).to_list()
+        people = await db.users.find({"thread_id": tid, "pending": {"$ne": True}, "paused": {"$ne": True}}).to_list()
         if not people:
             return 0
         token = secrets.token_hex(6)
@@ -8322,6 +8365,11 @@ async def post_init(app: Application) -> None:
     global db
     db = AsyncMongoClient(MONGODB_URI)[DB_NAME]  # (made lazily; no connection yet)
     await start_web(app)  # then the web server, so the host sees the port open right away
+    try:  # people the photographer paused (kept in memory so the gate costs nothing)
+        PAUSED_TG.clear()
+        PAUSED_TG.update(u["_id"] for u in await db.users.find({"paused": True}).to_list())
+    except Exception:
+        log.exception("Couldn't load the paused people")
     await safe_index(lambda: db.families.create_index("thread_id", unique=True))
     await safe_index(lambda: db.families.create_index("code", unique=True))
     await safe_index(lambda: db.families.create_index("key"))
@@ -8444,6 +8492,7 @@ def main() -> None:
         log.warning("GROUP_ID is not set: send /id in your group, then put it in the environment.")
 
     priv = filters.ChatType.PRIVATE & filters.UpdateType.MESSAGE
+    app.add_handler(TypeHandler(Update, gate_paused), group=-2)  # (a paused person is stopped before anything else sees the update)
     app.add_handler(CommandHandler("start", start, filters=priv))
     app.add_handler(CommandHandler(["menu", "gallery"], menu, filters=priv))
     app.add_handler(CommandHandler("connect", connect_cmd, filters=priv))

@@ -556,6 +556,9 @@ async def on_message(m: dict) -> None:
         await send(peer, "Бот временно на паузе. Пожалуйста, загляните немного позже. 🙏")
         return
     user = await B.db.vkusers.find_one({"_id": peer})
+    if user and user.get("paused"):  # the photographer paused this person: one short note, nothing else works
+        await paused_note(peer)
+        return
     ref = str(m.get("ref") or "")
     if ref.startswith("inv_") and not user:
         await claim_invite(peer, ref[4:])
@@ -597,6 +600,23 @@ async def on_message(m: dict) -> None:
     await do_command(peer, user, cmd, p if isinstance(p, dict) else {})
 
 
+_paused_told: dict = {}
+
+
+async def paused_note(peer: int) -> None:
+    """Tells a paused person (at most once an hour) that their access is paused."""
+    now = datetime.now(timezone.utc).timestamp()
+    if now - _paused_told.get(peer, 0) < 3600:
+        return
+    _paused_told[peer] = now
+    if len(_paused_told) > 500:
+        _paused_told.clear()
+    try:
+        await send(peer, "⏸ Доступ к фото временно приостановлен. Пожалуйста, свяжитесь с фотографом.")
+    except Exception:
+        pass
+
+
 async def touch(peer: int) -> None:
     """Remembers when this person last used the bot (the owner sees it, and reminders skip active people)."""
     try:
@@ -625,9 +645,12 @@ async def on_event(e: dict) -> None:
         return
     STATS["taps"] += 1
     user = await B.db.vkusers.find_one({"_id": peer})
-    if user:
-        await touch(peer)
     note = None
+    if user and user.get("paused"):
+        user, note = None, "Доступ приостановлен"
+        await paused_note(peer)
+    elif user:
+        await touch(peer)
     if PAUSED:
         user, note = None, "Бот на паузе"
     if user:
@@ -662,6 +685,7 @@ async def handle(update: dict) -> None:
 async def broadcast(text: str, tids: list | None = None, skip_peer: int | None = None) -> tuple[int, int]:
     """Send a message to every VK person (or only those in these families). Returns (sent, failed)."""
     q = {"thread_id": {"$in": list(tids)}} if tids is not None else {}
+    q["paused"] = {"$ne": True}
     sent = failed = 0
     for u in await B.db.vkusers.find(q).to_list():
         if u["_id"] == skip_peer:
