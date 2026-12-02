@@ -36,11 +36,12 @@ const home = (O) => new Response(`<!doctype html><html lang="en"><head><meta cha
 <title>Dima's Photos | Family, kids, event and outdoor photographer</title>
 <meta name="description" content="Dima is a photographer for families, kids, events, portraits and outdoor sessions. Your photos are delivered privately, in full quality, just for your family.">
 <meta name="theme-color" content="#2f5563"><link rel="canonical" href="${O}/">
-<meta property="og:type" content="website"><meta property="og:title" content="Dima's Photos"><meta property="og:description" content="Family, kids, event and outdoor photography. Your photos, delivered privately."><meta property="og:image" content="${O}/me.jpg"><meta property="og:url" content="${O}/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Dima's Photos"><meta property="og:title" content="Dima's Photos"><meta property="og:description" content="Family, kids, event and outdoor photography. Your photos, delivered privately."><meta property="og:image" content="${O}/me.jpg"><meta property="og:url" content="${O}/">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/icon-192.png"><link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Italiana&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Dima's Photos","alternateName":["Dima Photos","Photos from Dima"],"url":"${O}/"}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Photographer","name":"Dima's Photos","url":"${O}/","email":"${CONTACT}","image":"${O}/me.jpg","description":"Family, kids, event, portrait and outdoor photography.","sameAs":["${TELEGRAM}","${VK}"]}</script>
 <style>
 :root{--ink:#e8eeed;--mut:#b4c6cb;--line:rgba(232,238,237,.2);--card:rgba(255,255,255,.07);--or:#e8591a;--or2:#f08a3c;--deep:#1c3a46;--serif:"Italiana","Cormorant Garamond",Georgia,serif;--sans:"Jost",system-ui,-apple-system,"Segoe UI",sans-serif}
