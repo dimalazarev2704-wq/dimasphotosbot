@@ -16,7 +16,7 @@ const page = (title, body, status, refresh) => new Response(
   .c{max-width:420px;background:var(--card);border-radius:20px;padding:28px 24px;text-align:center;box-shadow:0 4px 24px rgba(0,0,0,.08)}
   h1{font-size:24px;margin:0 0 8px}p{margin:8px 0;color:var(--mut)}b{color:var(--tx)}.ok{color:var(--ac)}.dot{font-size:40px}
   a{color:var(--ac)}</style></head><body><div class="c">${body}</div></body></html>`,
-  { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+  { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" } });
 
 const TELEGRAM = "https://t.me/dimaspicsbot";
 const VK = "https://vk.ru/dimasphotos";
@@ -200,7 +200,9 @@ lb.addEventListener("click",close);document.addEventListener("keydown",function(
 var rv=[].slice.call(document.querySelectorAll(".rv"));
 if("IntersectionObserver" in window){var io=new IntersectionObserver(function(es){es.forEach(function(x){if(x.isIntersecting){x.target.classList.add("in");io.unobserve(x.target)}})},{threshold:.08});rv.forEach(function(e){io.observe(e)})}else{rv.forEach(function(e){e.classList.add("in")})}
 })();
-</script></body></html>`.replace("__LEAF__", LEAF), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
+</script></body></html>`.replace("__LEAF__", LEAF), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300",
+  // (the page may only run its own script, load its own pictures and Google Fonts, and may not be put inside another website)
+  "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" } });
 
 async function up() {  // is the real service answering?
   try {
@@ -209,8 +211,29 @@ async function up() {  // is the real service answering?
   } catch (e) { return false; }
 }
 
+// safety headers added to every answer (the real website and the app keep any they already set)
+const SAFE = {
+  "strict-transport-security": "max-age=31536000; includeSubDomains",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+};
+const secure = (r) => {
+  const out = new Response(r.body, r);
+  for (const [k, v] of Object.entries(SAFE)) if (!out.headers.has(k)) out.headers.set(k, v);
+  return out;
+};
+
 export default {
   async fetch(request, env, ctx) {
+    return secure(await handle(request, env, ctx));
+  },
+  async scheduled() {
+    await fetch(ORIGIN + "/").catch(() => {});
+  },
+};
+
+async function handle(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === "/status") {
       const ok = await up();
@@ -253,9 +276,5 @@ export default {
         503, 30);
     return new Response(JSON.stringify({ error: "Dima's Photos is waking up or being fixed. Please try again in a minute." }),
       { status: 503, headers: { "content-type": "application/json", "retry-after": "30" } });
-  },
-  // runs on the schedule you set (every 5 minutes) so the free Render service doesn't fall asleep
-  async scheduled() {
-    await fetch(ORIGIN + "/").catch(() => {});
-  },
-};
+  
+}

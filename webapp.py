@@ -63,7 +63,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SECURITY = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
 }
+# for the app/web page: no plug-ins, no <base> tricks, forms only to ourselves, and only our own address may be asked for data
+# (it may still be opened inside Telegram, so frames are not restricted here)
+PAGE_CSP = "object-src 'none'; base-uri 'none'; form-action 'self'"
 
 
 def validate_init_data(init_data: str, token: str, now: float | None = None) -> dict | None:
@@ -698,7 +703,7 @@ class WebApp:
         if head:
             html = html.replace(b"</head>", head.encode() + b"</head>", 1)
         # (no-cache = the phone asks "has it changed?" each time and gets a tiny "no" answer, so a new version still shows up at once)
-        return Resp(200, html, "text/html; charset=utf-8", {"Cache-Control": "no-cache", "ETag": '"' + hashlib.sha1(html).hexdigest()[:20] + '"', **(extra or {})})
+        return Resp(200, html, "text/html; charset=utf-8", {"Cache-Control": "no-cache", "Content-Security-Policy": PAGE_CSP, "ETag": '"' + hashlib.sha1(html).hexdigest()[:20] + '"', **(extra or {})})
 
     def app_icon(self, size: int) -> bytes:
         """The little camera picture for a home screen (drawn here, so there is no file to ship)."""
