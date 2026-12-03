@@ -76,7 +76,7 @@ def wrap(owner: str, lines: list[str], link: str, button: str, unsub_url: str) -
     """(plain text, html) for one email."""
     contact = contact_items()
     why = f"You get this because {owner} added your address." if unsub_url else f"You got this one email because {owner} invited you."
-    text = "\n\n".join(lines) + (f"\n\n{button}: {link}" if link else "") + f"\n\nContact {owner}:\n" + "\n".join(f"{a}: {c}" for a, c, _ in contact) + f"\n\n{why}" + (f" Unsubscribe: {unsub_url}" if unsub_url else "") + "\n"
+    text = "\n\n".join(lines) + (f"\n\n{button}: {link}" if link else "") + f"\n\nContact {owner}:\n" + "\n".join(f"{a}: {c}" for a, c, _ in contact) + f"\n\n{why}" + (f" Unsubscribe: {unsub_url}" if unsub_url else "") + (f"\nPrivacy: {SITE_URL}/privacy" if SITE_URL else "") + "\n"
     def para(l: str) -> str:
         e = _html.escape(l)
         e = re.sub(r"(https?://[^\s<]*[^\s<,.;:!?)])", r'<a href="\1" style="color:#d9500f">\1</a>', e)
@@ -96,7 +96,7 @@ def wrap(owner: str, lines: list[str], link: str, button: str, unsub_url: str) -
             f'<div style="margin:26px 0 0;padding-top:16px;border-top:1px solid #d8d2c6;font-size:14px"><p style="margin:0 0 6px;font-weight:600">Contact {o}</p>{rows}</div>'
             f'{banner}'
             f'<p style="margin:22px 0 0;font-size:12px;color:#6b7c82">{_html.escape(why)} '
-            + (f'<a href="{_html.escape(unsub_url)}" style="color:#6b7c82">Unsubscribe</a>' if unsub_url else "") + '</p></div></div>')
+            + (f'<a href="{_html.escape(unsub_url)}" style="color:#6b7c82">Unsubscribe</a> · ' if unsub_url else "") + (f'<a href="{_html.escape(SITE_URL)}/privacy" style="color:#6b7c82">Privacy</a>' if SITE_URL else "") + '</p></div></div>')
     return text, html
 
 
