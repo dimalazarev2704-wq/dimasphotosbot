@@ -93,16 +93,16 @@ const b64img = (b64, age) => {
 };
 
 const home = (O) => new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dima's Photos | Family, kids, event and outdoor photographer</title>
-<meta name="description" content="Dima is a photographer for families, kids, events, portraits and outdoor sessions. Your photos are delivered privately, in full quality, just for your family.">
+<title>Dima's Photos | Photographer for friends and families</title>
+<meta name="description" content="Dima is a photographer who shoots friends and their families, kids, events, portraits and outdoor sessions. Photos are delivered privately, in full quality, just for your family.">
 <meta name="theme-color" content="#2f5563"><link rel="canonical" href="${O}/">
-<meta property="og:type" content="website"><meta property="og:site_name" content="Dima's Photos"><meta property="og:title" content="Dima's Photos"><meta property="og:description" content="Family, kids, event and outdoor photography. Your photos, delivered privately."><meta property="og:image" content="${O}/me.jpg"><meta property="og:url" content="${O}/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Dima's Photos"><meta property="og:title" content="Dima's Photos"><meta property="og:description" content="Photos of friends and families, delivered privately."><meta property="og:image" content="${O}/me.jpg"><meta property="og:url" content="${O}/">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/icon-192.png"><link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Italiana&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Dima's Photos","alternateName":["Dima Photos","Photos from Dima"],"url":"${O}/"}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"Photographer","name":"Dima's Photos","url":"${O}/","email":"${CONTACT}","image":"${O}/me.jpg","description":"Family, kids, event, portrait and outdoor photography.","sameAs":["${TELEGRAM}","${VK}"]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Photographer","name":"Dima's Photos","url":"${O}/","email":"${CONTACT}","image":"${O}/me.jpg","description":"Photos of friends and their families, kids, events, portraits and outdoor sessions.","sameAs":["${TELEGRAM}","${VK}"]}</script>
 <style>
 :root{--ink:#e8eeed;--mut:#b4c6cb;--line:rgba(232,238,237,.2);--card:rgba(255,255,255,.07);--or:#e8591a;--or2:#f08a3c;--deep:#1c3a46;--serif:"Italiana","Cormorant Garamond",Georgia,serif;--sans:"Jost",system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box}html{scroll-behavior:smooth;background:#223f4c;scroll-padding-top:70px}
@@ -188,7 +188,7 @@ footer p{margin:6px auto;max-width:44em}
 </style><noscript><style>.rv{opacity:1;transform:none}</style></noscript></head><body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="bar"><div class="w"><a class="brand" href="#top">DIMA'S PHOTOS</a>
-<nav class="nav" aria-label="Main"><a href="#portfolio" data-t="n_portfolio">Portfolio</a><a href="#services" data-t="n_services">Services</a><a href="#about" data-t="n_about">About</a><a href="#how" data-t="n_how">How it works</a><a href="#contact" data-t="n_contact">Contact</a></nav>
+<nav class="nav" aria-label="Main"><a href="#portfolio" data-t="n_portfolio">Portfolio</a><a href="#services" data-t="n_services">What I shoot</a><a href="#about" data-t="n_about">About</a><a href="#how" data-t="n_how">How it works</a><a href="#contact" data-t="n_contact">Contact</a></nav>
 <div class="lang" role="group" aria-label="Language"><button type="button" data-l="en" aria-pressed="true">EN</button><button type="button" data-l="ru" aria-pressed="false">RU</button></div>
 <a class="rib" href="/web" data-t="n_my">My photos</a></div></header>
 
@@ -207,7 +207,7 @@ footer p{margin:6px auto;max-width:44em}
 <button class="ph" type="button" data-full="/p/2.jpg"><img src="/p/2.jpg" alt="Standing by a pine tree" loading="lazy" width="444" height="798"><span data-t="pf_c2">Among the pines</span></button>
 </div><p class="more"><span data-t="pf_more">More work is coming soon. Want to see more? Write me.</span> <a href="mailto:${CONTACT}">${CONTACT}</a></p></section>
 
-<section id="services" class="rv"><h2 data-t="sv_t">Services</h2><div class="rule"></div><p class="lead" data-t="sv_l">Whatever the moment, I'll capture it.</p>
+<section id="services" class="rv"><h2 data-t="sv_t">What I shoot</h2><div class="rule"></div><p class="lead" data-t="sv_l">I photograph the people I know: friends and their families. I'm not a studio, I don't take outside bookings and I don't travel for clients.</p>
 <div class="grid">
 <div class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M2.5 20c0-3.6 2.5-6 5.5-6s5.5 2.4 5.5 6M14.5 20c0-2.6 1.5-4.6 4-4.6 1.7 0 3 1 3.5 3"/></svg></div><h3 data-t="s1t">Family and kids</h3><p data-t="s1p">Relaxed family sessions, children and holidays. Natural and full of life.</p></div>
 <div class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2 5.2 5.5.4-4.2 3.5 1.4 5.4L12 14.6 7.3 17.5l1.4-5.4L4.5 8.6 10 8.2z"/><path d="M4 21h16"/></svg></div><h3 data-t="s2t">Events</h3><p data-t="s2p">Birthdays, parties, school events and celebrations. Every important moment covered.</p></div>
@@ -228,7 +228,7 @@ footer p{margin:6px auto;max-width:44em}
 <div class="step"><i>3</i><h3 data-t="st3t">Enter your code</h3><p data-t="st3p">That's it. Your family's photos appear, and I can remove anyone at any time.</p></div>
 </div></section>
 
-<div class="cta rv" id="contact"><h2 data-t="ct_t">Let's work together</h2><p data-t="ct_p">Write to me and let's plan your session.</p>
+<div class="cta rv" id="contact"><h2 data-t="ct_t">Say hi</h2><p data-t="ct_p">If we already know each other, write to me and we'll plan a shoot.</p>
 <div class="row"><a class="m" href="mailto:${CONTACT}">${CONTACT}</a><a href="${TELEGRAM}">Telegram</a><a href="${VK}">ВКонтакте</a></div></div>
 </div></main>
 
@@ -239,7 +239,7 @@ footer p{margin:6px auto;max-width:44em}
 <div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Photo"><img alt=""></div>
 <script>
 (function(){
-var RU={"ft_p": "Конфиденциальность", "n_portfolio": "Портфолио", "n_services": "Услуги", "n_about": "Обо мне", "n_how": "Как это работает", "n_contact": "Контакты", "n_my": "Мои фото", "h_tag": "Семейная, детская, событийная и outdoor-фотография", "h_sub": "Привет, я Дима, фотограф. После съёмки ваши фото ждут вас здесь, приватно и только для вашей семьи.", "h_b1": "Смотреть мои фото", "h_b2": "Портфолио", "bd1": "Приватная доставка", "bd2": "Оригиналы в полном качестве", "bd3": "Telegram · ВК · сайт", "pf_t": "Портфолио", "pf_l": "Несколько моих любимых моментов.", "pf_c1": "Осень, на природе", "pf_c2": "Среди сосен", "pf_more": "Скоро будет больше работ. Хотите увидеть ещё? Напишите мне.", "sv_t": "Услуги", "sv_l": "Какой бы ни был момент, я его сохраню.", "s1t": "Семья и дети", "s1p": "Спокойные семейные съёмки, дети и праздники: естественно и по-настоящему.", "s2t": "События", "s2p": "Дни рождения, праздники, школьные мероприятия и торжества: все важные моменты.", "s3t": "Портреты", "s3p": "Индивидуальные и парные портреты, фото для профиля: хороший свет и спокойная атмосфера.", "s4t": "На природе", "s4p": "Съёмки в парках, в лесу и в дороге, где свет и пейзаж делают половину работы.", "ab_t": "Обо мне", "ab_p1": "Я Дима, фотограф. Я люблю естественный свет, настоящие эмоции и фотографии, которые хочется хранить.", "ab_p2": "После каждой съёмки ваши фото приходят приватно: их видит только ваша семья, в полном качестве и прямо в телефоне.", "ab_l1": "Приватная доставка, только для семьи", "ab_l2": "Оригиналы в полном качестве", "ab_l3": "По датам и местам, с избранным ♥", "hw_t": "Как это работает", "hw_l": "Три простых шага.", "st1t": "Получите код", "st1p": "После съёмки я пришлю вам семейный код из 6 цифр.", "st2t": "Откройте фото", "st2p": "На сайте, в Telegram или во ВКонтакте, как вам удобнее.", "st3t": "Введите код", "st3p": "Вот и всё: появятся фото вашей семьи. Я могу удалить любого человека в любой момент.", "ct_t": "Давайте работать вместе", "ct_p": "Напишите мне, и мы спланируем вашу съёмку.", "ft_c": "Фото © Дима Лазарев. Их можно сохранять, использовать и публиковать.", "ft_s": "Всё работает? (статус)", "ft_top": "Наверх ↑"};
+var RU={"ft_p": "Конфиденциальность", "n_portfolio": "Портфолио", "n_services": "Что снимаю", "n_about": "Обо мне", "n_how": "Как это работает", "n_contact": "Контакты", "n_my": "Мои фото", "h_tag": "Семейная, детская, событийная и outdoor-фотография", "h_sub": "Привет, я Дима, фотограф. После съёмки ваши фото ждут вас здесь, приватно и только для вашей семьи.", "h_b1": "Смотреть мои фото", "h_b2": "Портфолио", "bd1": "Приватная доставка", "bd2": "Оригиналы в полном качестве", "bd3": "Telegram · ВК · сайт", "pf_t": "Портфолио", "pf_l": "Несколько моих любимых моментов.", "pf_c1": "Осень, на природе", "pf_c2": "Среди сосен", "pf_more": "Скоро будет больше работ. Хотите увидеть ещё? Напишите мне.", "sv_t": "Что снимаю", "sv_l": "Я снимаю тех, кого знаю: друзей и их семьи. Я не студия, не беру заказы со стороны и не выезжаю к клиентам.", "s1t": "Семья и дети", "s1p": "Спокойные семейные съёмки, дети и праздники: естественно и по-настоящему.", "s2t": "События", "s2p": "Дни рождения, праздники, школьные мероприятия и торжества: все важные моменты.", "s3t": "Портреты", "s3p": "Индивидуальные и парные портреты, фото для профиля: хороший свет и спокойная атмосфера.", "s4t": "На природе", "s4p": "Съёмки в парках, в лесу и в дороге, где свет и пейзаж делают половину работы.", "ab_t": "Обо мне", "ab_p1": "Я Дима, фотограф. Я люблю естественный свет, настоящие эмоции и фотографии, которые хочется хранить.", "ab_p2": "После каждой съёмки ваши фото приходят приватно: их видит только ваша семья, в полном качестве и прямо в телефоне.", "ab_l1": "Приватная доставка, только для семьи", "ab_l2": "Оригиналы в полном качестве", "ab_l3": "По датам и местам, с избранным ♥", "hw_t": "Как это работает", "hw_l": "Три простых шага.", "st1t": "Получите код", "st1p": "После съёмки я пришлю вам семейный код из 6 цифр.", "st2t": "Откройте фото", "st2p": "На сайте, в Telegram или во ВКонтакте, как вам удобнее.", "st3t": "Введите код", "st3p": "Вот и всё: появятся фото вашей семьи. Я могу удалить любого человека в любой момент.", "ct_t": "Напишите мне", "ct_p": "Если мы уже знакомы, напишите, и мы договоримся о съёмке.", "ft_c": "Фото © Дима Лазарев. Их можно сохранять, использовать и публиковать.", "ft_s": "Всё работает? (статус)", "ft_top": "Наверх ↑"};
 var nodes=[].slice.call(document.querySelectorAll("[data-t]"));
 nodes.forEach(function(e){e.setAttribute("data-en",e.textContent)});
 function setLang(l){
