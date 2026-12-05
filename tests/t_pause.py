@@ -47,9 +47,9 @@ async def main():
         try: await bot.gate_paused(u, Ctx())
         except ApplicationHandlerStop: return True
         return False
-    check("a paused person is stopped", await gate(Upd(12)) and replies and "paused" in replies[0], replies)
-    replies.clear(); check("stopped again, but the note comes only once an hour", await gate(Upd(12)) and not replies)
-    check("a button tap is stopped with an alert", await gate(Upd(12, q=Q())) and answers and "paused" in answers[0], answers)
+    check("a paused person is stopped and gets no answer at all", await gate(Upd(12)) and not replies, replies)
+    replies.clear(); check("stopped again, still silent", await gate(Upd(12)) and not replies)
+    check("a button tap is stopped, with nothing shown", await gate(Upd(12, q=Q())) and answers == [None], answers)
     check("other people are not touched", not await gate(Upd(13)))
     check("a paused person in a group is not touched", not await gate(Upd(12, chat=GChat)))
     # --- admin: pause / resume
@@ -76,8 +76,8 @@ async def main():
     def msg(uid, text="", payload=None): return {"from_id": uid, "peer_id": uid, "text": text, **({"payload": json.dumps(payload)} if payload else {})}
     await bot.on_admin_button(AU("a:pz:v:5:50"), C); check("pausing a VK person", d.vkusers.d[0]["paused"] is True)
     sent.clear(); await vkbot.on_message(msg(50, "", {"c": "all"}))
-    check("paused VK person gets one note, no photos", len(sent) == 1 and "приостановлен" in sent[0]["message"], sent)
-    sent.clear(); await vkbot.on_message(msg(50, "привет")); check("note only once an hour", not sent)
+    check("paused VK person gets no answer at all", not sent, sent)
+    sent.clear(); await vkbot.on_message(msg(50, "привет")); check("still silent on the next message", not sent)
     sent.clear(); await vkbot.on_message(msg(51, "", {"c": "menu"})); check("others still work", sent and "Здравствуйте" in sent[0]["message"])
     snack = []
     async def call2(method, **p):
@@ -85,7 +85,7 @@ async def main():
         return 1
     vkbot.call = call2; vkbot._paused_told.clear(); sent.clear()
     await vkbot.on_event({"user_id": 50, "peer_id": 50, "event_id": "e", "payload": {"c": "all"}})
-    check("a paused VK button tap only shows a short notice", snack and "приостановлен" in snack[0]["event_data"] and not sent, (snack, sent))
+    check("a paused VK button tap shows nothing and sends nothing", not sent and not any("приостановлен" in str(s.get("event_data", "")) for s in snack), (snack, sent))
     vkbot.call = fake_call
     n, f = await vkbot.broadcast("hello", [5]); check("broadcasts skip paused people", n == 1, (n, f))
     await bot.on_admin_button(AU("a:pz:v:5:50"), C); check("resuming a VK person", d.vkusers.d[0]["paused"] is False)

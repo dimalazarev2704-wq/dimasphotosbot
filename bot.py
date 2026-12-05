@@ -906,26 +906,17 @@ async def closed_blocks(update: Update, uid: int) -> bool:
 
 
 async def gate_paused(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Runs before every other handler: a paused person gets one short note (at most an hour apart) and nothing else works for them.
+    """Runs before every other handler: a paused person gets no answer at all, and nothing else works for them.
     When the bot is closed to new people, strangers get no answer at all."""
     u, chat = update.effective_user, update.effective_chat
     if CLOSED and u and not (chat and chat.type != "private") and await closed_blocks(update, u.id):
         raise ApplicationHandlerStop
     if not u or u.id not in PAUSED_TG or (chat and chat.type != "private"):
         return
-    now = time.time()
     q = update.callback_query
-    if q:
+    if q:  # (silent: just stop the button's spinner, show nothing)
         try:
-            await q.answer("⏸ Your access is paused for now.", show_alert=True)
-        except TelegramError:
-            pass
-    elif update.effective_message and now - _pz_told.get(u.id, 0) > 3600:
-        _pz_told[u.id] = now
-        if len(_pz_told) > 500:
-            _pz_told.clear()
-        try:
-            await update.effective_message.reply_text(f"⏸ Your access to the photos is paused for now. Please contact {OWNER_NAME}.")
+            await q.answer()
         except TelegramError:
             pass
     raise ApplicationHandlerStop
@@ -6264,7 +6255,7 @@ async def members_view(tid: int):
         if len(people) > 25:
             text += f"\n…and {len(people) - 25} more."
         text += "".join(f"\n• 🇷🇺 {v['first_name']} (VK id {v['_id']})" + (" ⏸ PAUSED" if v.get("paused") else "") for v in vk_people[:15])
-    return text + "\n\n⏸ = pause that person (the bot stops answering them until you tap ▶️).", InlineKeyboardMarkup(rows)
+    return text + "\n\n⏸ = pause that person (the bot stops answering them completely, with no message, until you tap ▶️).", InlineKeyboardMarkup(rows)
 
 
 async def stats_text() -> str:

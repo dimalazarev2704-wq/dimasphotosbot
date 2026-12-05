@@ -666,17 +666,8 @@ _paused_told: dict = {}
 
 
 async def paused_note(peer: int) -> None:
-    """Tells a paused person (at most once an hour) that their access is paused."""
-    now = datetime.now(timezone.utc).timestamp()
-    if now - _paused_told.get(peer, 0) < 3600:
-        return
-    _paused_told[peer] = now
-    if len(_paused_told) > 500:
-        _paused_told.clear()
-    try:
-        await send(peer, "⏸ Доступ к фото временно приостановлен. Пожалуйста, свяжитесь с фотографом.")
-    except Exception:
-        pass
+    """A paused person gets no answer at all (the bot stays completely silent for them)."""
+    return
 
 
 async def touch(peer: int) -> None:
@@ -709,8 +700,7 @@ async def on_event(e: dict) -> None:
     user = await B.db.vkusers.find_one({"_id": peer})
     note = None
     if user and user.get("paused"):
-        user, note = None, "Доступ приостановлен"
-        await paused_note(peer)
+        user, note = None, None  # (silent: the tap is acknowledged with nothing shown)
     elif user:
         await touch(peer)
     if PAUSED:
