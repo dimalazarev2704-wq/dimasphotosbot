@@ -899,7 +899,8 @@ async def closed_blocks(update: Update, uid: int) -> bool:
     if is_real_owner(uid) or await db.users.find_one({"_id": uid}):
         return False
     text = (update.effective_message.text or "").strip() if update.effective_message else ""
-    if text.startswith("/start") and len(text.split()) > 1:  # (an invite link)
+    parts = text.split()
+    if len(parts) == 2 and parts[0].split("@")[0] == "/start" and parts[1].startswith("inv_"):  # (a one-person invite link)
         return False
     return not looks_like_code(text)
 

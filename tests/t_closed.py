@@ -40,6 +40,8 @@ async def main():
     check("closed: a stranger's button tap is stopped", await gate(Upd(99, q=object())))
     check("closed: an invite link still works", not await gate(Upd(99, "/start inv_abc")))
     check("closed: a plain /start is stopped", await gate(Upd(99, "/start")))
+    check("closed: /start with any other word is stopped", await gate(Upd(99, "/start hello")))
+    check("closed: /start@bot with an invite works", not await gate(Upd(99, "/start@dimaspicsbot inv_abc")))
     check("closed: a family code still works", not await gate(Upd(99, "123456")))
     check("closed: someone already added is untouched", not await gate(Upd(13)))
     check("closed: the owner is untouched", not await gate(Upd(1)))
