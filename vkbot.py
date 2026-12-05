@@ -620,6 +620,8 @@ async def on_message(m: dict) -> None:
         await paused_note(peer)
         return
     ref = str(m.get("ref") or "")
+    if not user and B.CLOSED and not ref.startswith("inv_") and not B.looks_like_code(m.get("text") or ""):
+        return  # closed to new people: strangers get no answer (an invite link or a family code still works)
     if ref.startswith("inv_") and not user:
         await claim_invite(peer, ref[4:])
         return

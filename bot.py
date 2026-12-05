@@ -885,9 +885,31 @@ PAUSED_TG: set = set()  # Telegram people the photographer paused (the bot ignor
 _pz_told: dict = {}
 
 
+CLOSED = False  # "closed to new people": anyone not added yet is ignored (an invite link or a family code still works); loaded at start
+
+
+def looks_like_code(text: str) -> bool:
+    """A family code typed on its own: six digits, maybe with spaces or dashes."""
+    t = (text or "").strip()
+    return bool(re.fullmatch(r"[\d\s\-]{6,14}", t)) and len(re.sub(r"\D", "", t)) == 6
+
+
+async def closed_blocks(update: Update, uid: int) -> bool:
+    """While the bot is closed to new people: True for a stranger who isn't joining with an invite link or a family code."""
+    if is_real_owner(uid) or await db.users.find_one({"_id": uid}):
+        return False
+    text = (update.effective_message.text or "").strip() if update.effective_message else ""
+    if text.startswith("/start") and len(text.split()) > 1:  # (an invite link)
+        return False
+    return not looks_like_code(text)
+
+
 async def gate_paused(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Runs before every other handler: a paused person gets one short note (at most an hour apart) and nothing else works for them."""
+    """Runs before every other handler: a paused person gets one short note (at most an hour apart) and nothing else works for them.
+    When the bot is closed to new people, strangers get no answer at all."""
     u, chat = update.effective_user, update.effective_chat
+    if CLOSED and u and not (chat and chat.type != "private") and await closed_blocks(update, u.id):
+        raise ApplicationHandlerStop
     if not u or u.id not in PAUSED_TG or (chat and chat.type != "private"):
         return
     now = time.time()
@@ -6097,6 +6119,7 @@ def admin_home_markup() -> InlineKeyboardMarkup:
             [_btn("👀 Not opened yet", "a:no:0"), _btn("📸 Photographers", "a:lv:0")],
             [_btn("📲 Home-screen pop-up for everyone", "a:wa:0")],
             [_btn("🌙 Away mode", "a:aw"), _btn("📊 Stats", "a:stats")],
+            [_btn("🔒 Closed to new people: ON" if CLOSED else "🔓 Open to new people", "a:cl")],
         ] + ([[_btn("🇷🇺 VK", "a:vk")]] if vkbot.enabled() else [])
     )
 
@@ -7383,6 +7406,16 @@ async def on_admin_button(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         else:
             await show("That family no longer exists.", one_button("⬅️ Families", "a:fl:0"))
 
+    elif action == "cl":  # closed to new people: on / off
+        global CLOSED
+        if len(parts) > 2 and parts[2] == "t":
+            CLOSED = not CLOSED
+            await db.meta.update_one({"_id": "closed"}, {"$set": {"on": CLOSED}}, upsert=True)
+        await show(("🔒 Closed to new people: ON\n\nSomeone who isn't added yet gets no answer at all, in Telegram and VK. "
+                    "People with an invite link or a family code you gave them can still join. Everyone already added is unaffected."
+                    if CLOSED else "🔓 Open to new people\n\nSomeone who isn't added yet is asked for a family code, as usual."),
+                   InlineKeyboardMarkup([[_btn("🔓 Open it" if CLOSED else "🔒 Close it", "a:cl:t")], [_btn("⬅️ Admin panel", "a:home")]]))
+
     elif action == "pz":  # pause / resume one person (a:pz:t|v:<family>:<id>)
         kind, tid, pid = parts[2], int(parts[3]), int(parts[4])
         coll = db.vkusers if kind == "v" else db.users
@@ -8365,6 +8398,11 @@ async def post_init(app: Application) -> None:
     global db
     db = AsyncMongoClient(MONGODB_URI)[DB_NAME]  # (made lazily; no connection yet)
     await start_web(app)  # then the web server, so the host sees the port open right away
+    try:
+        global CLOSED
+        CLOSED = bool((await db.meta.find_one({"_id": "closed"}) or {}).get("on"))
+    except Exception:
+        log.exception("Couldn't load the closed switch")
     try:  # people the photographer paused (kept in memory so the gate costs nothing)
         PAUSED_TG.clear()
         PAUSED_TG.update(u["_id"] for u in await db.users.find({"paused": True}).to_list())
