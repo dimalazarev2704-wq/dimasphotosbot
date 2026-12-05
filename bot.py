@@ -6044,7 +6044,7 @@ async def users_view(page: int, gid: str | None = None):
             + "\n\n".join(user_line(p) for p in chunk))[:4000]
     back = f":u:{page}{sfx}"  # (after pausing, come back to this page)
     pz = [_btn(("▶️ " if p.get("paused") else "⏸ ") + (p["name"] or str(p["id"]))[:18], f"a:pz:{'v' if p.get('vk') else 't'}:{p['tid']}:{p['id']}{back}")
-          for p in chunk if p.get("linked") and p.get("tid") is not None and not is_real_owner(p["id"])]
+          for p in chunk if p.get("linked") and p.get("tid") is not None and (p.get("vk") or not is_real_owner(p["id"]))]
     pz_rows = [pz[i:i + 2] for i in range(0, len(pz), 2)]
     text += "\n\n⏸ = the bot stops answering that person completely, until you tap ▶️." if pz else ""
     return text, InlineKeyboardMarkup(filt + pz_rows + ([nav] if nav else []) + [[_btn("⬅️ Admin panel", "a:home")]])
