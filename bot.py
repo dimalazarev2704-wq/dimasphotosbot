@@ -5999,6 +5999,7 @@ async def users_rows(gid: str | None = None, with_vk: bool = False) -> list[dict
         p["status"] = ("⏳ Added by a relative, hasn't confirmed yet" if u.get("pending")
                        else f"👪 {fams.get(u.get('thread_id'), '?')} family")
         p["linked"] = not u.get("pending")
+        p["paused"] = bool(u.get("paused"))
     rows = list(people.values())
     for p in rows:
         p.setdefault("status", "👋 Started the bot, not in a family yet")
@@ -6006,7 +6007,7 @@ async def users_rows(gid: str | None = None, with_vk: bool = False) -> list[dict
     if with_vk and vkbot.enabled():  # (people who joined through VK; only the Telegram /admin list shows them)
         for v in await db.vkusers.find({}).to_list():
             rows.append({"id": v["_id"], "name": v.get("first_name") or "", "username": "", "at": v.get("linked_at"), "seen": v.get("last_active") or v.get("linked_at"),
-                         "status": f"🇷🇺 VK · {fams.get(v.get('thread_id'), '?')} family", "tid": v.get("thread_id"), "linked": True, "vk": True})
+                         "status": f"🇷🇺 VK · {fams.get(v.get('thread_id'), '?')} family", "tid": v.get("thread_id"), "linked": True, "vk": True, "paused": bool(v.get("paused"))})
     keep = await filter_tids(gid) if gid else None
     if keep is not None:
         rows = [p for p in rows if p.get("tid") in keep]
@@ -6019,7 +6020,7 @@ def user_line(p: dict) -> str:
     who = (p["name"] or "(no name)")[:40]
     if p.get("username"):
         who += f" @{p['username'][:32]}"
-    return f"{who}\n   {p['status'][:70]} · {'VK id' if p.get('vk') else 'ID'} {p['id']}" + (f" · started {fmt_when(p['at'])}" if p.get("at") else "")
+    return f"{who}\n   {p['status'][:70]} · {'VK id' if p.get('vk') else 'ID'} {p['id']}" + (f" · started {fmt_when(p['at'])}" if p.get("at") else "") + (" · ⏸ PAUSED" if p.get("paused") else "")
 
 
 async def users_view(page: int, gid: str | None = None):
@@ -6041,7 +6042,12 @@ async def users_view(page: int, gid: str | None = None):
     unlinked = sum(1 for p in rows if not p["linked"])
     text = (f"👥 Users: {len(rows)} in total, {len(rows) - unlinked} in a family, {unlinked} not yet.\n\n"
             + "\n\n".join(user_line(p) for p in chunk))[:4000]
-    return text, InlineKeyboardMarkup(filt + ([nav] if nav else []) + [[_btn("⬅️ Admin panel", "a:home")]])
+    back = f":u:{page}{sfx}"  # (after pausing, come back to this page)
+    pz = [_btn(("▶️ " if p.get("paused") else "⏸ ") + (p["name"] or str(p["id"]))[:18], f"a:pz:{'v' if p.get('vk') else 't'}:{p['tid']}:{p['id']}{back}")
+          for p in chunk if p.get("linked") and p.get("tid") is not None and not is_real_owner(p["id"])]
+    pz_rows = [pz[i:i + 2] for i in range(0, len(pz), 2)]
+    text += "\n\n⏸ = the bot stops answering that person completely, until you tap ▶️." if pz else ""
+    return text, InlineKeyboardMarkup(filt + pz_rows + ([nav] if nav else []) + [[_btn("⬅️ Admin panel", "a:home")]])
 
 
 async def upline_data() -> dict:
@@ -7417,8 +7423,11 @@ async def on_admin_button(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             await coll.update_one({"_id": pid}, {"$set": {"paused": now_paused}})
             if kind == "t":
                 (PAUSED_TG.add if now_paused else PAUSED_TG.discard)(pid)
-        view = await members_view(tid)
-        await show(*view) if view else await show("That family no longer exists.", one_button("⬅️ Families", "a:fl:0"))
+        if len(parts) > 6 and parts[5] == "u":  # (came from the Users list: go back to that page)
+            await show(*await users_view(int(parts[6]), parts[7] if len(parts) > 7 else None))
+        else:
+            view = await members_view(tid)
+            await show(*view) if view else await show("That family no longer exists.", one_button("⬅️ Families", "a:fl:0"))
 
     elif action == "ul":
         tid, uid = int(parts[2]), int(parts[3])

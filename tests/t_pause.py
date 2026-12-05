@@ -72,6 +72,14 @@ async def main():
     check("resuming Dad", d.users.d[1]["paused"] is False and 13 not in bot.PAUSED_TG and not await gate(Upd(13)))
     await bot.on_admin_button(AU("a:pz:t:5:1"), C); check("the owner can't be paused", 1 not in bot.PAUSED_TG)
     await bot.on_admin_button(AU("a:pz:t:9:13"), C); check("wrong family does nothing", not d.users.d[1].get("paused"))
+    # --- the Users list has the buttons too
+    d.users.d.append({"_id": 1, "thread_id": 5, "first_name": "Owner"})
+    out.clear(); await bot.on_admin_button(AU("a:us:0"), C)
+    cbs = out[-1][1]
+    check("Users list has pause buttons for added people, not the owner", "a:pz:t:5:13:u:0" in cbs and "a:pz:v:5:50:u:0" in cbs and not any(c.startswith("a:pz:t:5:1:") for c in cbs), cbs)
+    await bot.on_admin_button(AU("a:pz:t:5:13:u:0"), C)
+    check("pausing from the Users list stays on that list", d.users.d[1]["paused"] is True and 13 in bot.PAUSED_TG and "PAUSED" in out[-1][0] and "a:pz:t:5:13:u:0" in out[-1][1], out[-1])
+    await bot.on_admin_button(AU("a:pz:t:5:13:u:0"), C); check("and resuming from it", d.users.d[1]["paused"] is False and 13 not in bot.PAUSED_TG)
     # --- VK
     def msg(uid, text="", payload=None): return {"from_id": uid, "peer_id": uid, "text": text, **({"payload": json.dumps(payload)} if payload else {})}
     await bot.on_admin_button(AU("a:pz:v:5:50"), C); check("pausing a VK person", d.vkusers.d[0]["paused"] is True)
