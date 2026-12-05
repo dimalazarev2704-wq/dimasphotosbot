@@ -85,7 +85,7 @@ async def main():
         return 1
     vkbot.call = call2; vkbot._paused_told.clear(); sent.clear()
     await vkbot.on_event({"user_id": 50, "peer_id": 50, "event_id": "e", "payload": {"c": "all"}})
-    check("a paused VK button tap shows nothing and sends nothing", not sent and not any("приостановлен" in str(s.get("event_data", "")) for s in snack), (snack, sent))
+    check("a paused VK button tap shows nothing and sends nothing", not sent and len(snack) == 1 and "event_data" not in snack[0], (snack, sent))
     vkbot.call = fake_call
     n, f = await vkbot.broadcast("hello", [5]); check("broadcasts skip paused people", n == 1, (n, f))
     await bot.on_admin_button(AU("a:pz:v:5:50"), C); check("resuming a VK person", d.vkusers.d[0]["paused"] is False)

@@ -700,7 +700,7 @@ async def on_event(e: dict) -> None:
     user = await B.db.vkusers.find_one({"_id": peer})
     note = None
     if user and user.get("paused"):
-        user, note = None, None  # (silent: the tap is acknowledged with nothing shown)
+        user, note = None, False  # (silent: the tap is acknowledged with nothing shown)
     elif user:
         await touch(peer)
     if PAUSED:
@@ -717,8 +717,8 @@ async def on_event(e: dict) -> None:
 
 async def answer_event(e: dict, peer: int, note: str | None) -> None:
     try:
-        await call("messages.sendMessageEventAnswer", event_id=e.get("event_id"), user_id=peer, peer_id=e.get("peer_id", peer),
-                   event_data=json.dumps({"type": "show_snackbar", "text": (note or "Готово")[:90]}, ensure_ascii=False))
+        extra = {} if note is False else {"event_data": json.dumps({"type": "show_snackbar", "text": (note or "Готово")[:90]}, ensure_ascii=False)}  # (False = acknowledge the tap, show nothing)
+        await call("messages.sendMessageEventAnswer", event_id=e.get("event_id"), user_id=peer, peer_id=e.get("peer_id", peer), **extra)
     except VKError:
         pass
 
