@@ -487,6 +487,8 @@ The photos stay in Telegram (that is where you upload). The VK bot shows the sam
 
 **Away mode:** `/admin` → 🌙 Away mode turns on a short note (you can write your own) that people see right after they message you, in Telegram, the app and VK. Your replies still go out as normal.
 
+**Closed to new people:** `/admin` → 🔒 Closed to new people switches the bot off for anyone not added yet, in Telegram and VK. Strangers get no answer at all. People with an invite link or a family code you gave them can still join, and everyone already added is unaffected. Tap the same button to open it again.
+
 **Reminders and activity:** if nobody in a family (Telegram *or* VK) opens new photos within 3 days, each person gets one gentle reminder. A family's page in `/admin` shows when they last opened the photos, whether they saw the newest ones, their favorites, and how many full-quality photos they saved.
 
 **Adding people:** they write to the community and send the 6-digit code (no name questions; their first name comes from their VK profile, and you get a Telegram note with a one-tap `/unlink` hint for every join). Or send `/invite` in a family's topic: it now also gives a VK link (`vk.me/club…?ref=…`) that works once, for 24 hours, the same as the Telegram link. `/members` shows VK people ("VK id") and `/unlink FirstName` removes them too. Leave `VK_TOKEN` empty to turn VK off; Telegram never depends on it.
