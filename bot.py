@@ -120,8 +120,8 @@ OWNER_NAME = (os.getenv("OWNER_NAME", "") or "The photographer").strip()[:40]
 CONTACT_EMAIL = (os.getenv("CONTACT_EMAIL", "") or "photosfromdima@yahoo.com").strip()[:80]
 TZ = ZoneInfo(os.getenv("TIMEZONE", "America/New_York"))
 # Stops clients from forwarding/saving files from the chat (they can still screenshot)
-COPYRIGHT = (os.getenv("COPYRIGHT_NOTICE", "") or "© 2024 Dima Lazarev. All photos are protected by copyright.").strip()
-COPYRIGHT_WARNING = f"⚠️ {COPYRIGHT}"
+COPYRIGHT = (os.getenv("COPYRIGHT_NOTICE", "") or f"Photos © {datetime.now().year} Dima Lazarev. You're welcome to save, use and share them.").strip()
+COPYRIGHT_WARNING = f"📷 {COPYRIGHT}"
 PROTECT_CONTENT = os.getenv("PROTECT_CONTENT", "false").lower() == "true"
 # The public https address of this service, for the Mini App. Render sets RENDER_EXTERNAL_URL by itself.
 WEBAPP_URL = (os.getenv("WEBAPP_URL", "") or os.getenv("RENDER_EXTERNAL_URL", "")).strip().rstrip("/")

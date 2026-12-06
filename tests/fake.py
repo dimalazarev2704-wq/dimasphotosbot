@@ -61,6 +61,12 @@ def _match(doc,q):
                     if val==a: return False
                 elif op=="$gt":
                     if val is None or not val>a: return False
+                elif op=="$type":
+                    if not (isinstance(val,str) if a=="string" else val is not None): return False
+                elif op=="$gte":
+                    if val is None or not val>=a: return False
+                elif op=="$lt":
+                    if val is None or not val<a: return False
                 elif op=="$lte":
                     if val is None or not val<=a: return False
                 else: raise NotImplementedError(op)
@@ -115,14 +121,20 @@ class Coll:
         for st in pipe:
             if "$match" in st: out=[x for x in out if _match(x,st["$match"])]
             elif "$group" in st:
-                g=st["$group"]; fld=g["_id"][1:]; res={}
+                g=st["$group"]; res={}
+                def keyof(x):
+                    i=g["_id"]
+                    if isinstance(i,dict):  # {"$ifNull": ["$field", default]}
+                        f,dflt=i["$ifNull"]; v=x.get(f[1:]); return dflt if v is None else v
+                    return x.get(i[1:])
                 for x in out:
-                    k=x.get(fld); r=res.setdefault(k,{"_id":k})
+                    k=keyof(x); r=res.setdefault(k,{"_id":k})
                     for name,spec in g.items():
                         if name=="_id": continue
                         (op,arg),=spec.items()
                         if op=="$sum": r[name]=r.get(name,0)+(1 if arg==1 else x.get(arg[1:],0))
                         elif op=="$first": r.setdefault(name,x.get(arg[1:]))
+                        elif op=="$min": r[name]=min(r[name],x.get(arg[1:])) if name in r else x.get(arg[1:])
                 out=list(res.values())
             elif "$sort" in st:
                 (k,d),=st["$sort"].items(); out=sorted(out,key=lambda x:(x.get(k) is None,x.get(k)),reverse=d==-1)
