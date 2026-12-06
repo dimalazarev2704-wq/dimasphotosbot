@@ -40,7 +40,7 @@ async def main():
     errs, fails = [], []
     async with async_playwright() as pw:
         br = await pw.chromium.launch()
-        ctx = await br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1, is_mobile=True, has_touch=True)
+        ctx = await br.new_context(color_scheme=os.environ.get("SCHEME", "light"), viewport={"width": 390, "height": 844}, device_scale_factor=1, is_mobile=True, has_touch=True)
         await ctx.add_init_script("""
           const stub = () => new Proxy(function(){}, {get:(t,k)=> k==='then'?undefined:(k===Symbol.toPrimitive?()=>'':stub()), apply:()=>stub()});
           window.Telegram = {WebApp: new Proxy({initData: %s, colorScheme:'light', themeParams:{}, platform:'web', version:'8.0', isExpanded:true, viewportHeight:844, initDataUnsafe:{user:{id:10,first_name:'Anna'}}},

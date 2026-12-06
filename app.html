@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <title>Photos</title>
-<meta name="theme-color" content="#223f4c">
+<meta name="theme-color" content="#e6ece3">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Italiana&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700&family=Young+Serif&display=swap" rel="stylesheet">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{
@@ -164,34 +164,54 @@ nav button.on{background:color-mix(in srgb,var(--btn) 14%,transparent);color:var
 .person .who{flex:1;min-width:0}
 .brand{display:block;margin:12px auto 12px;width:62%;max-width:230px;border-radius:16px;box-shadow:0 10px 22px -14px #0008}
 
-/* ---- brand theme: slate blue, thin serif headings, orange buttons (same look as the home page) ---- */
-:root{--bg:#223f4c;--text:#e8eeed;--hint:#a9bec3;--btn:#d9500f;--btntext:#fff;--sec:#2c4e5c;--line:rgba(232,238,237,.18);--pop:#f5b54e;--serif:"Italiana","Cormorant Garamond",Georgia,serif}
-html{background:#223f4c}
-body{min-height:100vh;background:
- linear-gradient(100deg,transparent 0 6%,rgba(255,255,255,.07) 11%,transparent 21%),
- linear-gradient(104deg,transparent 58%,rgba(255,255,255,.07) 65%,transparent 77%),
- radial-gradient(120% 30% at 15% 0%,rgba(255,255,255,.12),transparent 60%),
- linear-gradient(165deg,#3d6a7a 0%,#2d5361 30%,#223f4c 70%,#1d3743 100%) #223f4c}
-h1,h2,.hero h2{font-family:var(--serif);font-weight:400;letter-spacing:.06em}
-h1{font-size:1.7em;text-transform:uppercase;letter-spacing:.09em}
-h2{font-size:1.3em}
-.hero,.card,.row,.stat,.msg{border:1px solid var(--line)}
-.hero{background:rgba(255,255,255,.06)}
-.card,.row,.stat,.msg{background:rgba(255,255,255,.07)}
-.cta,.card .btns button,.small,#selbar button,.chip.on{background:var(--btn);color:#fff}
-.cta{border-radius:6px;letter-spacing:.06em;text-transform:uppercase;font-size:.85em;box-shadow:0 8px 20px -10px #e8591a}
-.cta.alt,.card .btns button.alt{background:rgba(255,255,255,.08);color:var(--text);border:1px solid var(--line);box-shadow:none}
-.cta.danger,.card .btns button.danger{background:#b3261e;color:#fff}
-.chip{background:rgba(255,255,255,.08);border:1px solid var(--line)}
-.grid button,.tile,.row img{border-radius:6px}
-nav{background:rgba(29,55,67,.92);border:1px solid var(--line)}
-nav button.on{color:#f5b54e}
-.tile .cap b{font-family:var(--serif);font-weight:400;letter-spacing:.05em;font-size:1.05em}
-.bubble.me{background:#2a6f80}
-.banner{background:var(--btn)}
-input[type=text],input[type=date],input[type=datetime-local],textarea,select{background:rgba(255,255,255,.08);color:var(--text);border-color:var(--line)}
-input[type=email]{width:100%;box-sizing:border-box;padding:12px 14px;margin:0 0 10px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--text);font:inherit;font-size:1em}
-input[type=email]::placeholder{color:var(--hint)}
+/* ---- field-notes theme: mist and spruce, contour lines, trail blazes. Young Serif for headings, Hanken Grotesk for text ---- */
+:root{--bg:#e6ece3;--surface:#f3f6ef;--text:#15302a;--hint:#566b62;--btn:#1d4a3b;--btntext:#f3f6ef;--sec:#f3f6ef;--line:rgba(21,48,42,.16);--pop:#e9a23b;--lake:#2d7480;--topo:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 640 640%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.3%22%3E%3Cpath d=%22M202%2C150L204%2C155L202%2C159L199%2C163L194%2C166L189%2C168L185%2C170L180%2C172L175%2C173L170%2C173L165%2C172L160%2C171L156%2C170L150%2C169L145%2C167L141%2C163L140%2C159L141%2C154L143%2C150L145%2C146L145%2C143L145%2C139L146%2C134L149%2C130L154%2C127L159%2C126L164%2C125L170%2C124L176%2C125L181%2C126L185%2C129L188%2C133L189%2C137L191%2C140L194%2C143L198%2C146Z M228%2C150L230%2C158L227%2C167L221%2C173L212%2C179L204%2C183L197%2C187L188%2C190L179%2C192L170%2C191L161%2C190L153%2C188L144%2C186L134%2C184L125%2C180L118%2C174L116%2C166L118%2C157L122%2C150L125%2C144L125%2C137L126%2C129L127%2C121L133%2C114L141%2C109L150%2C106L160%2C105L170%2C104L180%2C105L189%2C108L197%2C113L201%2C120L204%2C127L208%2C133L214%2C137L221%2C143Z M254%2C150L257%2C162L252%2C174L243%2C184L231%2C191L219%2C197L208%2C203L196%2C208L183%2C210L170%2C210L157%2C207L145%2C204L132%2C202L118%2C199L105%2C194L96%2C184L93%2C172L96%2C160L102%2C150L105%2C141L106%2C131L106%2C120L108%2C109L116%2C99L128%2C91L141%2C87L156%2C85L170%2C83L184%2C84L198%2C89L208%2C97L215%2C107L219%2C117L225%2C125L233%2C132L244%2C140Z M280%2C150L283%2C166L277%2C181L264%2C193L249%2C203L234%2C211L220%2C220L205%2C226L187%2C229L170%2C228L154%2C225L137%2C221L120%2C219L102%2C215L84%2C207L73%2C195L70%2C179L75%2C163L82%2C150L85%2C138L85%2C125L85%2C111L89%2C96L99%2C83L115%2C74L133%2C68L151%2C64L170%2C63L189%2C64L206%2C70L220%2C81L228%2C95L234%2C107L241%2C117L254%2C126L268%2C136Z M306%2C150L309%2C170L301%2C188L285%2C203L267%2C215L249%2C226L232%2C236L213%2C244L191%2C247L170%2C246L150%2C242L130%2C239L108%2C236L85%2C231L64%2C221L51%2C205L48%2C185L54%2C166L62%2C150L66%2C135L65%2C119L65%2C101L70%2C83L83%2C67L102%2C56L124%2C49L147%2C44L170%2C42L193%2C43L215%2C52L231%2C66L241%2C82L248%2C97L259%2C109L274%2C120L292%2C133Z M333%2C150L336%2C173L325%2C195L306%2C213L285%2C227L264%2C240L244%2C252L221%2C262L196%2C266L170%2C264L146%2C260L122%2C256L95%2C253L68%2C248L43%2C235L29%2C215L27%2C192L34%2C169L42%2C150L46%2C133L45%2C113L44%2C92L51%2C70L66%2C51L89%2C38L115%2C30L142%2C24L170%2C21L198%2C23L223%2C33L242%2C50L254%2C70L263%2C88L276%2C101L295%2C114L317%2C129Z M359%2C150L361%2C177L348%2C202L326%2C222L302%2C239L279%2C254L256%2C269L229%2C280L200%2C284L170%2C282L142%2C278L114%2C274L83%2C271L50%2C264L23%2C249L7%2C225L5%2C198L14%2C172L23%2C150L26%2C130L24%2C107L23%2C82L31%2C57L50%2C36L77%2C21L106%2C10L138%2C3L170%2C-1L203%2C2L232%2C15L253%2C35L266%2C58L278%2C78L294%2C93L317%2C107L342%2C126Z M386%2C150L387%2C181L371%2C208L346%2C231L320%2C250L294%2C269L268%2C286L237%2C298L204%2C303L170%2C300L138%2C296L105%2C292L70%2C289L33%2C281L2%2C263L-15%2C235L-15%2C204L-5%2C175L4%2C150L6%2C127L3%2C101L2%2C72L12%2C44L34%2C20L64%2C3L98%2C-9L133%2C-18L170%2C-22L207%2C-18L240%2C-3L264%2C20L279%2C46L292%2C68L312%2C85L339%2C101L368%2C122Z M496%2C420L494%2C423L492%2C427L491%2C429L488%2C432L486%2C435L482%2C437L478%2C438L474%2C439L470%2C440L465%2C441L460%2C442L455%2C440L452%2C437L450%2C433L450%2C429L450%2C426L449%2C423L448%2C420L447%2C417L447%2C413L448%2C410L451%2C407L453%2C404L457%2C401L460%2C399L465%2C398L470%2C398L474%2C400L478%2C403L481%2C405L484%2C406L488%2C408L493%2C410L496%2C413L497%2C416Z M521%2C420L517%2C427L513%2C433L510%2C438L506%2C444L500%2C449L493%2C452L486%2C454L478%2C456L470%2C459L461%2C462L451%2C462L441%2C460L434%2C454L431%2C446L431%2C438L431%2C431L430%2C426L427%2C420L425%2C414L425%2C407L428%2C400L432%2C395L438%2C389L444%2C384L451%2C379L461%2C377L470%2C378L478%2C382L485%2C387L491%2C391L498%2C393L506%2C396L514%2C400L520%2C405L522%2C413Z M545%2C420L540%2C430L534%2C439L529%2C447L523%2C456L515%2C463L504%2C468L493%2C471L482%2C474L470%2C478L456%2C482L441%2C484L427%2C480L417%2C470L413%2C458L413%2C447L412%2C437L410%2C429L405%2C420L402%2C410L403%2C400L407%2C391L414%2C382L422%2C374L431%2C366L442%2C359L456%2C356L470%2C358L482%2C364L492%2C371L502%2C376L512%2C380L524%2C383L537%2C389L545%2C398L548%2C409Z M569%2C420L562%2C433L555%2C445L549%2C456L541%2C467L529%2C476L515%2C483L501%2C487L486%2C492L470%2C498L452%2C504L431%2C505L413%2C499L400%2C486L395%2C470L394%2C455L393%2C442L389%2C431L384%2C420L380%2C407L381%2C394L387%2C382L396%2C370L406%2C359L418%2C348L433%2C339L451%2C336L470%2C338L486%2C346L500%2C355L512%2C362L526%2C366L543%2C371L559%2C379L570%2C391L573%2C406Z M592%2C420L584%2C436L576%2C451L568%2C465L558%2C479L543%2C490L526%2C498L508%2C504L490%2C510L470%2C518L447%2C525L422%2C526L399%2C518L384%2C502L377%2C482L376%2C463L374%2C448L369%2C434L361%2C420L357%2C404L359%2C388L367%2C372L378%2C358L390%2C344L405%2C330L424%2C319L447%2C315L470%2C319L490%2C329L507%2C339L523%2C347L541%2C352L562%2C358L582%2C368L595%2C384L598%2C402Z M616%2C420L606%2C439L597%2C457L588%2C474L575%2C491L558%2C504L537%2C513L515%2C520L494%2C528L470%2C539L442%2C547L412%2C548L385%2C538L367%2C518L360%2C494L358%2C472L355%2C454L348%2C437L339%2C420L334%2C401L337%2C381L347%2C363L359%2C346L374%2C329L392%2C312L415%2C300L442%2C295L470%2C300L494%2C312L514%2C324L533%2C332L556%2C338L582%2C345L606%2C357L620%2C376L622%2C399Z M639%2C420L628%2C442L618%2C463L607%2C483L592%2C502L572%2C517L547%2C527L523%2C536L498%2C547L470%2C559L437%2C569L402%2C570L371%2C557L351%2C533L343%2C505L340%2C480L335%2C459L326%2C440L316%2C420L311%2C398L315%2C375L326%2C354L341%2C334L358%2C314L379%2C294L406%2C280L438%2C275L470%2C281L498%2C295L521%2C308L544%2C317L572%2C323L602%2C331L629%2C347L645%2C369L647%2C395Z%22/%3E%3C/svg%3E");--serif:"Young Serif",Georgia,serif;--sans:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0f201b;--surface:#172b25;--text:#e6eee3;--hint:#9bb1a5;--btn:#cfe3a0;--btntext:#12241d;--sec:#172b25;--line:rgba(230,238,227,.17);--pop:#f2b544;--lake:#7dc2cc}}
+html{background:var(--bg)}
+html,body{font-family:var(--sans)}
+body{min-height:100vh;background:var(--bg);isolation:isolate}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--text);opacity:.1;-webkit-mask:var(--topo) 100% 0/560px no-repeat,var(--topo) 0 100%/460px no-repeat;mask:var(--topo) 100% 0/560px no-repeat,var(--topo) 0 100%/460px no-repeat}
+@media (prefers-color-scheme:dark){body::before{opacity:.09}}
+h1,h2,.hero h2{font-family:var(--serif);font-weight:400;letter-spacing:0;text-transform:none}
+h1{font-size:1.9em;line-height:1.1;margin:10px 0 6px}
+h2{font-size:1.3em;line-height:1.2}
+.hero,.card,.row,.stat,.msg{background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:none}
+.hero{background:none;border:0;padding:6px 0 0}
+.hero h2{font-size:1.4em}
+.brand{width:56%;max-width:240px;border-radius:6px;box-shadow:none;margin:14px 0 14px}
+.cta,.card .btns button,.small,#selbar button,.chip.on{background:var(--btn);color:var(--btntext)}
+.cta{border-radius:10px;font-size:1em;font-weight:700;letter-spacing:0;text-transform:none;box-shadow:none}
+.cta.alt,.card .btns button.alt{background:none;color:var(--text);border:1.5px solid color-mix(in srgb,var(--text) 32%,transparent);box-shadow:none}
+.cta.danger,.card .btns button.danger{background:#b3261e;color:#fff;border:0}
+.chip{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.topbar button{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.grid{gap:4px;grid-auto-flow:dense}
+.grid button,.row img{border-radius:8px}
+.hero .grid button:first-child{grid-column:span 2;grid-row:span 2}
+.tiles{gap:10px}
+.tile{border-radius:10px;box-shadow:none;border:1px solid var(--line)}
+.tile .cap b{font-family:var(--serif);font-weight:400;letter-spacing:0;font-size:1.05em}
+nav{left:12px;right:12px;border-radius:18px;background:color-mix(in srgb,var(--surface) 94%,transparent);border:1px solid var(--line);box-shadow:0 6px 18px -12px rgba(0,0,0,.35)}
+nav button{position:relative;border-radius:14px;color:var(--hint)}
+nav button.on{background:none;color:var(--text);font-weight:700}
+nav button.on::after{content:"";position:absolute;top:3px;left:50%;width:6px;height:13px;margin-left:-3px;border-radius:2px;background:var(--pop);transform:rotate(-5deg)}
+.badge{border-radius:8px}
+.banner{background:var(--pop);color:#2b1d02;border-radius:10px}
+.bubble.me{background:var(--btn);color:var(--btntext)}
+.bubble.me .hint{color:inherit;opacity:.8}
+.splash .logo{border-radius:18px;background:var(--btn);color:var(--btntext);box-shadow:none}
+.codebox{border-radius:12px}
+input[type=text],input[type=date],input[type=datetime-local],input[type=email],textarea,select{background:var(--surface);color:var(--text);border:1.5px solid var(--line);border-radius:10px}
+input[type=email]{width:100%;box-sizing:border-box;padding:12px 14px;margin:0 0 10px;font:inherit;font-size:1em}
+input::placeholder,textarea::placeholder{color:var(--hint)}
+.back{color:var(--lake)}
+.pill.ok{color:#2e7d4f}
+#selbar{border-radius:14px;background:var(--surface)}
+#viewer .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#viewer .btns button{border-radius:10px;background:#ffffff26;min-height:48px}
+#viewer .tools button{border-radius:10px}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--pop);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -212,7 +232,7 @@ input[type=email]::placeholder{color:var(--hint)}
 <script>
 "use strict";
 const tg = window.Telegram && Telegram.WebApp;
-if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} try { tg.setHeaderColor('#223f4c'); tg.setBackgroundColor('#223f4c'); } catch (e) {} }
+if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} try { const c = matchMedia('(prefers-color-scheme: dark)').matches ? '#0f201b' : '#e6ece3'; tg.setHeaderColor(c); tg.setBackgroundColor(c); } catch (e) {} }
 // in a normal browser (not inside Telegram): a friendly "you're offline" page instead of the browser's error
 if (!(tg && tg.initData) && "serviceWorker" in navigator) { try { navigator.serviceWorker.register("/sw.js").catch(() => {}); } catch (e) {} }
 const initData = (tg && tg.initData) || "";
