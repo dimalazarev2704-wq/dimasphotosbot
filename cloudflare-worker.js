@@ -9,11 +9,11 @@ const WAIT_MS = 25000; // how long to wait for Render before showing the "waking
 const page = (title, body, status, refresh) => new Response(
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
   (refresh ? `<meta http-equiv="refresh" content="${refresh}">` : "") +
-  `<title>${title}</title><meta name="theme-color" content="#0b7f70"><style>
-  :root{--bg:#f4f8f7;--card:#fff;--tx:#12302c;--mut:#5b716d;--ac:#0b7f70}
-  @media(prefers-color-scheme:dark){:root{--bg:#0e1a18;--card:#16262a;--tx:#e6f2ef;--mut:#9bb3ae;--ac:#3fc5b1}}
+  `<title>${title}</title><meta name="theme-color" content="#e6ece3"><style>
+  :root{--bg:#e6ece3;--card:#f3f6ef;--tx:#15302a;--mut:#566b62;--ac:#2d7480}
+  @media(prefers-color-scheme:dark){:root{--bg:#0f201b;--card:#172b25;--tx:#e6eee3;--mut:#9bb1a5;--ac:#7dc2cc}}
   body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--tx);font:18px/1.5 system-ui,sans-serif;padding:16px;box-sizing:border-box}
-  .c{max-width:420px;background:var(--card);border-radius:20px;padding:28px 24px;text-align:center;box-shadow:0 4px 24px rgba(0,0,0,.08)}
+  .c{max-width:420px;background:var(--card);border:1px solid rgba(128,128,128,.25);border-radius:10px;padding:28px 24px;text-align:center}
   h1{font-size:24px;margin:0 0 8px}p{margin:8px 0;color:var(--mut)}b{color:var(--tx)}.ok{color:var(--ac)}.dot{font-size:40px}
   a{color:var(--ac)}</style></head><body><div class="c">${body}</div></body></html>`,
   { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" } });
@@ -28,12 +28,12 @@ const PHOTOS = { "1": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQD
 // the privacy page (plain language, English and Russian; it says what this service really collects)
 const PRIVACY_UPDATED = "December 2, 2026";
 const privacy = () => new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Privacy | Dima's Photos</title><meta name="robots" content="index,follow"><meta name="theme-color" content="#0b7f70"><style>
-:root{--bg:#f4f8f7;--card:#fff;--tx:#12302c;--mut:#5b716d;--ac:#0b7f70}
-@media(prefers-color-scheme:dark){:root{--bg:#0e1a18;--card:#16262a;--tx:#e6f2ef;--mut:#9bb3ae;--ac:#3fc5b1}}
+<title>Privacy | Dima's Photos</title><meta name="robots" content="index,follow"><meta name="theme-color" content="#e6ece3"><style>
+:root{--bg:#e6ece3;--card:#f3f6ef;--tx:#15302a;--mut:#566b62;--ac:#2d7480}
+@media(prefers-color-scheme:dark){:root{--bg:#0f201b;--card:#172b25;--tx:#e6eee3;--mut:#9bb1a5;--ac:#7dc2cc}}
 body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.6 system-ui,sans-serif;padding:20px}
-main{max-width:720px;margin:0 auto;background:var(--card);border-radius:18px;padding:26px 24px;box-shadow:0 4px 24px rgba(0,0,0,.08)}
-h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:22px 0 6px}p,li{color:var(--tx)}small,.m{color:var(--mut)}a{color:var(--ac)}hr{border:0;border-top:1px solid rgba(128,128,128,.3);margin:30px 0}
+main{max-width:720px;margin:0 auto;background:var(--card);border:1px solid rgba(128,128,128,.25);border-radius:10px;padding:26px 24px}
+h1,h2{font-family:"Young Serif",Georgia,serif;font-weight:400}h1{font-size:28px;margin:0 0 4px}h2{font-size:21px;margin:22px 0 6px}p,li{color:var(--tx)}small,.m{color:var(--mut)}a{color:var(--ac)}hr{border:0;border-top:1px solid rgba(128,128,128,.3);margin:30px 0}
 </style></head><body><main>
 <h1>Privacy</h1><p class="m">Dima's Photos · Dima Lazarev, photographer · updated ${PRIVACY_UPDATED} · <a href="#ru">По-русски ↓</a> · <a href="/">Home</a></p>
 <p>This is a small, private photo-delivery service. Here is, in plain words, what it keeps and why.</p>
@@ -112,7 +112,7 @@ a{color:inherit}.w{max-width:1040px;margin:0 auto;padding:0 20px}
 :focus-visible{outline:3px solid var(--pop);outline-offset:3px;border-radius:4px}
 .skip{position:absolute;left:-999px;top:8px;background:#fff;color:#000;padding:8px 12px;border-radius:6px;z-index:20}.skip:focus{left:8px}
 /* top bar */
-.bar{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.bar{position:sticky;top:0;z-index:10;background:var(--bg);background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .bar .w{display:flex;align-items:center;gap:18px;height:62px}
 .brand{font:400 22px var(--logo);letter-spacing:.14em;text-decoration:none;flex:0 0 auto;white-space:nowrap}
 .nav{display:flex;gap:22px;flex:1;justify-content:center}
